@@ -547,6 +547,21 @@ year, while other fields had as few as 3 scenes.
 
 ![wrightland-lc-03 2021 dashboard](my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2021_dashboard.png)
 
+**All five years for `wrightland-lc-03`** (click an image to enlarge; each has a matching `_events.json` beside it in [`dashboards/`](my-farm-advisor/eda/field-season-story/dashboards/)):
+
+<table>
+  <tr>
+    <td align="center"><a href="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2021_dashboard.png"><img src="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2021_dashboard.png" width="300" alt="wrightland-lc-03 2021 dashboard"></a><br><b>2021</b> · Corn</td>
+    <td align="center"><a href="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2022_dashboard.png"><img src="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2022_dashboard.png" width="300" alt="wrightland-lc-03 2022 dashboard"></a><br><b>2022</b> · Soybeans</td>
+    <td align="center"><a href="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2023_dashboard.png"><img src="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2023_dashboard.png" width="300" alt="wrightland-lc-03 2023 dashboard"></a><br><b>2023</b> · Soybeans</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2024_dashboard.png"><img src="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2024_dashboard.png" width="300" alt="wrightland-lc-03 2024 dashboard"></a><br><b>2024</b> · Soybeans</td>
+    <td align="center"><a href="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2025_dashboard.png"><img src="my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2025_dashboard.png" width="300" alt="wrightland-lc-03 2025 dashboard"></a><br><b>2025</b> · Fallow/Idle Cropland</td>
+    <td></td>
+  </tr>
+</table>
+
 | Item | Detail |
 | --- | --- |
 | Inputs (all under `$DATA_PIPELINE_DATA_ROOT/data-pipeline/growers/wrightland-brothers/farms/wrightland/`) | `fields/wrightland-lc-03/satellite/sentinel/manifest.json` and `<year>/sentinel_<date>/sentinel_<date>_ndvi.tif` (Sentinel-2 NDVI); `fields/wrightland-lc-03/weather/daily_weather.csv`; `derived/tables/wrightland_cdl_2021_2025_full_composition.csv` (CDL crop-year; the skill uses the table with the latest end year) |
