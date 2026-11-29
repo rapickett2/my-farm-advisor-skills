@@ -2,16 +2,17 @@
   "field": {
     "grower": "wrightland-brothers",
     "farm": "wrightland",
-    "field_slug": "wrightland-lc-03",
-    "state_fips": "05"
+    "field_slug": "wrightland-lc-03"
   },
   "year": 2021,
   "crop": {
     "name": "Corn",
-    "cdl_join_crop": "Corn",
-    "cdl_majority_crop": "Corn",
     "cdl_purity_pct": 96.35,
-    "cdl_source": "shared/cdl/rasters/CDL_2021_05.tif"
+    "cdl_runner_up": {
+      "crop": "Soybeans",
+      "pct": 2.77
+    },
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2019_2023_full_composition.csv"
   },
   "season": {
     "start": "2021-04-01",
@@ -21,7 +22,7 @@
   "sources": {
     "ndvi": "satellite/sentinel/<year>/*/*_ndvi.tif (Sentinel-2)",
     "weather": "weather/daily_weather.csv (NASA POWER)",
-    "crop": "derived/tables/ndvi_year_crop_join.csv + shared/cdl/rasters"
+    "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)"
   },
   "metrics": {
     "days": 214,
@@ -206,9 +207,11 @@
       "magnitude": 0.5731539837558663,
       "unit": "ndvi",
       "panel": "01",
-      "label": "NDVI rose 0.57 between May 05 and Jun 14",
+      "label": "NDVI rose from 0.33 to 0.90 between May 05 and Jun 14",
       "score": 3.8210265583724423,
-      "highlight": false
+      "highlight": false,
+      "value_from": 0.3310688495792224,
+      "value_to": 0.9042228333350888
     },
     {
       "kind": "scene_gap",
@@ -236,14 +239,14 @@
     }
   ],
   "captions": [
-    "01 NDVI: corn peaked 0.90 (Jun 14); largest fall 0.83 (Aug 03) \u2192 0.31 (Sep 25).",
+    "01 NDVI (corn): rose 0.33 (May 05) \u2192 0.90 (Jun 14); largest fall 0.83 (Aug 03) \u2192 0.31 (Sep 25).",
     "02 Rain: 741 mm for the season; heaviest day 26.4 mm (Jun 09).",
     "02 Dry: 20 consecutive days under 2.5 mm (Jul 23\u2013Aug 11).",
     "03 Heat: 4 days \u2265 35 \u00b0C (Aug 23\u2013Aug 26), peak 36.7 \u00b0C.",
     "04 GDD: 2646 \u00b0C-day by season end; half reached Jul 25."
   ],
   "outputs": {
-    "dashboard_png": "/home/coder/workspace/my-farm-advisor-skills-a3/my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2021_dashboard.png",
-    "aligned_daily_csv": "/home/coder/my-farm-advisor-runtime/data-pipeline/eda/field-season-story/wrightland-lc-03/wrightland-lc-03_2021_aligned_daily.csv"
+    "dashboard_png": "wrightland-lc-03_2021_dashboard.png",
+    "aligned_daily_csv": "eda/field-season-story/wrightland-lc-03/wrightland-lc-03_2021_aligned_daily.csv"
   }
 }

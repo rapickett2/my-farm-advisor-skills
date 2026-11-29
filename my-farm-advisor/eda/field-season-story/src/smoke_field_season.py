@@ -55,7 +55,9 @@ def main() -> int:
 
         payload = json.loads(payload_path.read_text())
         check(payload["crop"]["name"] not in {"", "Unknown"}, f"CDL crop resolved: {payload['crop']['name']}")
-        check(payload["crop"]["cdl_purity_pct"] > 0, "CDL raster purity recorded")
+        check(payload["crop"]["cdl_purity_pct"] > 0, "CDL purity recorded from the pipeline CDL table")
+        check("cdl_" in payload["crop"]["cdl_source"], f"crop source: {payload['crop']['cdl_source']}")
+        check(not payload["outputs"]["dashboard_png"].startswith("/"), "no absolute paths in the events JSON")
         check(payload["scene_cadence"]["scene_count"] >= 3, "at least 3 Sentinel scenes in season")
         check(payload["season"]["days"] >= 150, f"season has {payload['season']['days']} weather days")
         for key in ("precip_total_mm", "hot_days_35c", "gdd_total_c", "tmax_max_c"):

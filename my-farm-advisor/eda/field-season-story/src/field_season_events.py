@@ -23,8 +23,6 @@ from field_season_metrics import (
 
 from field_season_data import SCENE_GAP_DAYS
 
-MAX_HIGHLIGHTS = 3
-
 
 def _event(
     kind: str,
@@ -138,6 +136,9 @@ def detect_weather_events(season: pd.DataFrame) -> list[dict[str, object]]:
 def detect_ndvi_events(scenes: pd.DataFrame) -> list[dict[str, object]]:
     """Peak, largest drop, fastest green-up and observation gaps in the NDVI series."""
     events: list[dict[str, object]] = []
+    # Partial scenes stay on the plot but never drive an event: their field mean
+    # covers only part of the field, so a change measured from one is unreliable.
+    scenes = scenes[~scenes["partial"]].reset_index(drop=True)
     if scenes.empty:
         return events
 
@@ -193,11 +194,14 @@ def detect_ndvi_events(scenes: pd.DataFrame) -> list[dict[str, object]]:
                     "ndvi",
                     "01",
                     (
-                        f"NDVI rose {drops.loc[green_i]:.2f} between "
+                        f"NDVI rose from {ordered['mean'].iloc[green_i - 1]:.2f} to "
+                        f"{ordered['mean'].iloc[green_i]:.2f} between "
                         f"{ordered['scene_date'].iloc[green_i - 1]:%b %d} and "
                         f"{ordered['scene_date'].iloc[green_i]:%b %d}"
                     ),
                     drops.loc[green_i] / NDVI_DROP,
+                    value_from=float(ordered["mean"].iloc[green_i - 1]),
+                    value_to=float(ordered["mean"].iloc[green_i]),
                 )
             )
 
@@ -222,17 +226,26 @@ def detect_ndvi_events(scenes: pd.DataFrame) -> list[dict[str, object]]:
     return events
 
 
+HIGHLIGHT_KINDS = ("heavy_rain", "dry_spell", "heat_wave")
+
+
 def mark_highlights(events: list[dict[str, object]]) -> list[dict[str, object]]:
-    """Flag the strongest weather events so the figure does not over-annotate."""
-    weather = [event for event in events if event["panel"] in {"02", "03"}]
-    ranked = sorted(weather, key=lambda event: event["score"], reverse=True)
-    for event in ranked[:MAX_HIGHLIGHTS]:
-        event["highlight"] = True
+    """Flag the strongest event of each weather type, the same ones the captions cite."""
+    for kind in HIGHLIGHT_KINDS:
+        candidates = [event for event in events if event["kind"] == kind]
+        if candidates:
+            max(candidates, key=lambda event: event["score"])["highlight"] = True
     return events
 
 
+SPARSE_SCENES = 5
+
+
 def build_captions(
-    summary: dict[str, float], events: list[dict[str, object]], crop: str
+    summary: dict[str, float],
+    events: list[dict[str, object]],
+    crop: str,
+    n_scenes: int | None = None,
 ) -> list[str]:
     """Three to five short callouts, each tied to a date, a number and a panel."""
     captions: list[str] = []
@@ -244,7 +257,16 @@ def build_captions(
 
     peak = by_kind.get("ndvi_peak")
     drop = by_kind.get("ndvi_drop")
-    if peak and drop and "value_from" in drop:
+    green = by_kind.get("ndvi_greenup")
+    if peak and drop and green:
+        captions.append(
+            f"01 NDVI ({crop.lower()}): rose {green['value_from']:.2f} "
+            f"({pd.Timestamp(green['start']):%b %d}) → {green['value_to']:.2f} "
+            f"({pd.Timestamp(green['end']):%b %d}); largest fall "
+            f"{drop['value_from']:.2f} ({pd.Timestamp(drop['start']):%b %d}) → "
+            f"{drop['value_to']:.2f} ({pd.Timestamp(drop['end']):%b %d})."
+        )
+    elif peak and drop and "value_from" in drop:
         captions.append(
             f"01 NDVI: {crop.lower()} peaked {peak['magnitude']:.2f} "
             f"({pd.Timestamp(peak['start']):%b %d}); largest fall "
@@ -256,6 +278,9 @@ def build_captions(
             f"01 NDVI: canopy peaked {peak['magnitude']:.2f} "
             f"({pd.Timestamp(peak['start']):%b %d})."
         )
+
+    if captions and n_scenes is not None and n_scenes < SPARSE_SCENES:
+        captions[0] += f" Only {n_scenes} scenes this season, so timing is approximate."
 
     if summary:
         captions.append(

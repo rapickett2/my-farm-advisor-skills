@@ -531,6 +531,52 @@ geneticist — gets both without us choosing their agent harness for them.
 | Prediction | Genomic prediction, BLUP, Bayesian GP, elastic net, cross-validation |
 | Reporting | Ideograms, analysis reports, real-dataset packaging |
 
+## Assignment 3 — Field-season weather and NDVI storylines
+
+**Skill:** [`field-season-story`](my-farm-advisor/eda/field-season-story/GUIDE.md) (routed from
+[`eda/INDEX.md`](my-farm-advisor/eda/INDEX.md)). One aligned mini-dashboard per field-year: NDVI,
+precipitation, temperature/extremes and cumulative GDD on a shared date axis, with detected events
+and generated captions. Branch `assignment-3`; change log in
+[`ASSIGNMENT-3-CHANGES.md`](ASSIGNMENT-3-CHANGES.md).
+
+**Selected field-year:** field `wrightland-lc-03` (Lee Co., AR; my own approved boundary).
+Prototype year **2021, CDL crop Corn** (96.4% of the field); then 2022 (Soybeans) and 2023 (Soybeans).
+Chosen because it has the cleanest coverage: 7 Sentinel scenes in season and 365 weather days every
+year, while other fields had as few as 3 scenes.
+
+![wrightland-lc-03 2021 dashboard](my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2021_dashboard.png)
+
+| Item | Detail |
+| --- | --- |
+| Inputs (all under `$DATA_PIPELINE_DATA_ROOT/data-pipeline/growers/wrightland-brothers/farms/wrightland/`) | `fields/wrightland-lc-03/satellite/sentinel/manifest.json` and `<year>/sentinel_<date>/sentinel_<date>_ndvi.tif` (Sentinel-2 NDVI); `fields/wrightland-lc-03/weather/daily_weather.csv`; `derived/tables/wrightland_cdl_2019_2023_full_composition.csv` (CDL crop-year) |
+| Weather columns used | `T2M_MAX`, `T2M_MIN`, `PRECTOTCORR` (also in the file, unused: `T2M`, `ALLSKY_SFC_SW_DWN`, `RH2M`, `WS10M`) |
+| Weather metrics | daily and 7-day rain, cumulative rain, heaviest day, dry days; Tmax/Tmin, days ≥ 35 °C, frost days; daily and cumulative GDD (base 10 °C, Tmax capped at 30 °C), half-season date |
+| Events detected | heavy rain (≥ 25.4 mm), dry spell (≥ 14 days < 2.5 mm), heat wave (≥ 3 days ≥ 35 °C), frost, NDVI peak, largest NDVI drop, fastest green-up, scene gaps (> 35 days) |
+| Dashboard images | `my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_<year>_dashboard.png` (relative to `my-farm-advisor/data-pipeline/`: `../eda/field-season-story/dashboards/`), plus `…_events.json` beside each |
+
+**Rerun:**
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+PY="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python"
+"$PY" my-farm-advisor/eda/field-season-story/src/run_field_season.py \
+  --field wrightland-brothers:wrightland:wrightland-lc-03 --years 2021-2023
+"$PY" my-farm-advisor/eda/field-season-story/src/smoke_field_season.py
+```
+
+Any other pipeline field works with the same command (`--field <grower>:<farm>:<field>`).
+
+**Known limitations:**
+- Sentinel arrives about monthly (7 scenes in the Apr 1–Oct 31 window), so NDVI is a coarse curve.
+  Gaps over 35 days are drawn dotted and never interpolated. Scenes from March and November fall
+  outside the season window.
+- The 2023-05-03 scene has only 71% valid pixels. It is plotted as a hollow marker and excluded from
+  event detection.
+- The pipeline's CDL table covers 2019–2023, so 2024–2025 are not built. The skill stops with a clear
+  message instead of guessing a crop.
+- NASA POWER is gridded (about 0.5°), not a field station, so rain and heat are regional estimates.
+- Events describe what the data show on those dates; they do not prove a cause.
+
 ## Repository layout
 
 ```text

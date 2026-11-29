@@ -35,6 +35,14 @@ def _years(text: str) -> list[int]:
     return list(range(int(start), int(end or start) + 1))
 
 
+def _relative_to(path: Path, base: Path) -> str:
+    """Path relative to the pipeline root when inside it, else just the file name."""
+    try:
+        return str(path.relative_to(base))
+    except ValueError:
+        return path.name
+
+
 def _clean(value):
     """JSON-safe copy: numpy scalars to Python, NaN to None."""
     if isinstance(value, dict):
@@ -55,10 +63,9 @@ def build_year(
     ref: data.FieldRef,
     base: Path,
     root: Path,
-    geometry,
-    state_fips: str,
     weather: pd.DataFrame,
-    crop_table: pd.DataFrame,
+    cdl_table: pd.DataFrame,
+    cdl_path: Path,
     year: int,
     season_text: str,
     out_dir: Path,
@@ -73,13 +80,12 @@ def build_year(
     season = metrics.add_daily_metrics(season)
 
     scenes = data.load_ndvi_series(base, root, year, start, end)
-    join_crop = data.crop_for_year(crop_table, year)
-    cdl = data.cdl_crop_year(base, geometry, state_fips, year)
-    crop = join_crop if join_crop != "Unknown" else str(cdl["crop"])
+    cdl = data.cdl_crop_year(cdl_table, year, cdl_path, base)
+    crop = str(cdl["crop"])
 
     summary = metrics.summarize(season)
     events = event_rules.detect_events(season, scenes)
-    captions = event_rules.build_captions(summary, events, crop)
+    captions = event_rules.build_captions(summary, events, crop, n_scenes=len(scenes))
 
     out_png = out_dir / f"{ref.field_slug}_{year}_dashboard.png"
     dashboard.render_dashboard(
@@ -132,14 +138,12 @@ def build_year(
             "grower": ref.grower,
             "farm": ref.farm,
             "field_slug": ref.field_slug,
-            "state_fips": state_fips,
         },
         "year": year,
         "crop": {
             "name": crop,
-            "cdl_join_crop": join_crop,
-            "cdl_majority_crop": cdl["crop"],
             "cdl_purity_pct": cdl["purity"],
+            "cdl_runner_up": cdl["runner_up"],
             "cdl_source": cdl["source"],
         },
         "season": {
@@ -150,7 +154,7 @@ def build_year(
         "sources": {
             "ndvi": "satellite/sentinel/<year>/*/*_ndvi.tif (Sentinel-2)",
             "weather": "weather/daily_weather.csv (NASA POWER)",
-            "crop": "derived/tables/ndvi_year_crop_join.csv + shared/cdl/rasters",
+            "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)",
         },
         "metrics": summary,
         "scenes": scene_rows,
@@ -158,8 +162,8 @@ def build_year(
         "events": events,
         "captions": captions,
         "outputs": {
-            "dashboard_png": str(out_png),
-            "aligned_daily_csv": str(aligned_csv),
+            "dashboard_png": out_png.name,
+            "aligned_daily_csv": _relative_to(aligned_csv, base),
         },
     }
     events_json = out_dir / f"{ref.field_slug}_{year}_events.json"
@@ -210,9 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     weather = data.load_weather(root)
-    crop_table = data.load_crop_table(root)
-    field_gdf, state_fips = data.load_field_geometry(base, ref)
-    geometry = field_gdf.geometry.iloc[0]
+    cdl_table, cdl_path = data.load_cdl_table(base, ref)
 
     results = []
     for year in _years(args.years):
@@ -223,10 +225,9 @@ def main(argv: list[str] | None = None) -> int:
             ref=ref,
             base=base,
             root=root,
-            geometry=geometry,
-            state_fips=state_fips,
             weather=weather,
-            crop_table=crop_table,
+            cdl_table=cdl_table,
+            cdl_path=cdl_path,
             year=year,
             season_text=args.season,
             out_dir=out_dir,

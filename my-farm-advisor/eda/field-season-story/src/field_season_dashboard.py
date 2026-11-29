@@ -20,6 +20,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
+from field_season_data import SCENE_GAP_DAYS  # noqa: E402
+
 NDVI_COLOR = "#267000"
 RAIN_COLOR = "#0072B2"
 RAIN_CUM_COLOR = "#0B3D91"
@@ -136,10 +138,24 @@ def render_dashboard(
             scene_dates, scenes["p10"], scenes["p90"],
             color=NDVI_COLOR, alpha=0.16, lw=0, label="p10–p90 across field",
         )
+        ordered = scenes.reset_index(drop=True)
+        has_gap = False
+        for i in range(1, len(ordered)):
+            pair = (ordered["scene_date"].iloc[i - 1], ordered["scene_date"].iloc[i])
+            is_gap = (pair[1] - pair[0]).days > SCENE_GAP_DAYS
+            has_gap = has_gap or is_gap
+            ax.plot(
+                pair, (ordered["mean"].iloc[i - 1], ordered["mean"].iloc[i]),
+                color=NDVI_COLOR, lw=1.4 if is_gap else 1.8,
+                ls=(0, (2, 3)) if is_gap else "-", alpha=0.75 if is_gap else 1.0,
+            )
         ax.plot(
-            scene_dates, scenes["mean"], color=NDVI_COLOR, lw=1.8,
-            marker="o", ms=5, label="Sentinel-2 mean NDVI",
+            scene_dates, scenes["mean"], color=NDVI_COLOR, ls="none",
+            marker="o", ms=5, label="Sentinel-2 mean NDVI (scene)",
         )
+        if has_gap:
+            ax.plot([], [], color=NDVI_COLOR, lw=1.4, ls=(0, (2, 3)), alpha=0.75,
+                    label=f"> {SCENE_GAP_DAYS} d between scenes (not interpolated)")
         partial = scenes[scenes["partial"]]
         if not partial.empty:
             ax.plot(
@@ -147,7 +163,8 @@ def render_dashboard(
                 marker="o", ms=7, mfc="white", mec=NDVI_COLOR, mew=1.4,
                 label="partial scene (<90% valid pixels)",
             )
-        ax.set_ylim(0.0, 1.0)
+        ax.set_ylim(0.0, 1.48)
+        ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
         ax.set_ylabel("NDVI")
 
         cumulative = ax.twinx()
@@ -155,6 +172,7 @@ def render_dashboard(
             scene_dates, scenes["mean"].cumsum(), color=MUTED, lw=1.0, ls="--",
             label="cumulative NDVI (Σ scene means)",
         )
+        cumulative.set_ylim(0, float(scenes["mean"].sum()) / 0.76)
         cumulative.set_ylabel("Σ NDVI", color=MUTED, fontsize=8)
         cumulative.tick_params(axis="y", labelcolor=MUTED, labelsize=7)
         cumulative.spines["right"].set_visible(True)
@@ -165,18 +183,29 @@ def render_dashboard(
             ax, peak["scene_date"], peak["mean"],
             f"peak {peak['mean']:.2f}", NDVI_COLOR, offset=(0, 16),
         )
+        greens = [event for event in events if event["kind"] == "ndvi_greenup"]
+        if greens:
+            green = max(greens, key=lambda event: event["score"])
+            _annotate(
+                ax, pd.Timestamp(green["end"]), float(green.get("value_to", 0.0)),
+                f"+{float(green['magnitude']):.2f}",
+                "#1B5E20", offset=(-34, -18), ha="right",
+            )
         drops = [event for event in events if event["kind"] == "ndvi_drop"]
         if drops:
             drop = max(drops, key=lambda event: event["score"])
             _annotate(
                 ax, pd.Timestamp(drop["end"]), float(drop.get("value_to", 0.0)),
                 f"−{abs(float(drop['magnitude'])):.2f}",
-                "#8C2D04", offset=(-30, -20), ha="right",
+                "#8C2D04", offset=(16, 38), ha="left",
             )
         handles, labels = ax.get_legend_handles_labels()
         handles.append(plt.Line2D([], [], color=MUTED, lw=1.0, ls="--"))
         labels.append("cumulative NDVI (Σ scene means)")
-        ax.legend(handles, labels, loc="upper left", fontsize=7, framealpha=0.9)
+        ax.legend(
+            handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.0),
+            ncol=2, fontsize=7, framealpha=0.9,
+        )
     _panel_title(
         ax, "01", "NDVI", f"Sentinel-2 · {len(scenes)} scenes in season"
     )
@@ -209,7 +238,8 @@ def render_dashboard(
             Patch(facecolor=RAIN_COLOR, edgecolor="#7F2704", label="≥ 25.4 mm"),
             plt.Line2D([], [], color=RAIN_CUM_COLOR, lw=1.5, label="cumulative"),
         ],
-        loc="upper left", fontsize=7, framealpha=0.9,
+        loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=3,
+        fontsize=7, framealpha=0.9,
     )
     _panel_title(
         ax, "02", "Precipitation",

@@ -32,11 +32,13 @@ Read under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/`, never from grower source
 |---|---|---|
 | NDVI | `growers/<g>/farms/<f>/fields/<field>/satellite/sentinel/manifest.json` and `<year>/<scene>/*_ndvi.tif` | Panel 01 |
 | Weather | `…/fields/<field>/weather/daily_weather.csv` (`T2M_MAX`, `T2M_MIN`, `PRECTOTCORR`) | Panels 02–04 |
-| Crop | `…/fields/<field>/derived/tables/ndvi_year_crop_join.csv` | Crop for the field-year |
-| CDL raster | `shared/cdl/rasters/CDL_<year>_<state_fips>.tif` | Crop purity check |
-| Boundary | `growers/<g>/farms/<f>/boundary/field_boundaries.geojson` | Field polygon, state FIPS |
+| Crop | `growers/<g>/farms/<f>/derived/tables/<farm>_cdl_<years>_full_composition.csv` | CDL crop and purity for the field-year |
 
 Sentinel is the only NDVI source. Landsat is deliberately not mixed in.
+
+The skill is location-agnostic: a field is just `<grower>:<farm>:<field>`, every input is a standard
+pipeline output, and nothing reads the boundary file or depends on how it was drawn. The same
+command works for any field the pipeline has processed.
 
 ## Quick start
 
@@ -66,17 +68,19 @@ All thresholds sit at the top of `src/field_season_metrics.py` and `src/field_se
 | Heat wave | ≥ 3 consecutive days with Tmax ≥ 35 °C |
 | Frost | any day with Tmin ≤ 0 °C |
 | NDVI drop / green-up | change between consecutive scenes of ≥ 0.15 |
-| Scene gap | more than 35 days between consecutive scenes |
-| Partial scene | fewer than 90% of the fullest scene's valid pixels |
+| Scene gap | more than 35 days between consecutive scenes (drawn dotted, never interpolated) |
+| Partial scene | fewer than 90% of the fullest scene's valid pixels (hollow marker, excluded from events) |
+| Sparse NDVI | fewer than 5 scenes in season: the NDVI caption says timing is approximate |
 
-At most three weather events are shaded, ranked by how far they exceed their threshold.
+The strongest heavy-rain, dry-spell and heat-wave event are shaded through all four panels, the same
+events the captions cite.
 
 ## Crop-year selection
 
-The crop comes from `ndvi_year_crop_join.csv`. The CDL raster is then sampled over the field polygon
-and the majority class and its share of all pixels are written to the events JSON, so a join that
-disagrees with the raster is visible. Years whose join says `Unknown` fall back to the raster
-majority and are labelled as such in the JSON.
+The crop is the majority class for the field-year in the pipeline's CDL composition table, with its
+share of the field (`pct`) and the runner-up recorded in the events JSON. If the table has no rows
+for a requested year the run stops with a clear message; the skill never guesses a crop. The
+pipeline's CDL table currently covers 2019–2023, so those are the years that can be built.
 
 ## Known limits
 

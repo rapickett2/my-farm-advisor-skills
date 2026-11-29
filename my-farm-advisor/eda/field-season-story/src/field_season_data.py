@@ -2,15 +2,16 @@
 
 Only pipeline outputs are read, never grower source exports:
 
-    growers/<grower>/farms/<farm>/boundary/field_boundaries.geojson
+    growers/<grower>/farms/<farm>/derived/tables/<farm>_cdl_<years>_full_composition.csv
     growers/<grower>/farms/<farm>/fields/<slug>/weather/daily_weather.csv
     growers/<grower>/farms/<farm>/fields/<slug>/satellite/sentinel/manifest.json
-    growers/<grower>/farms/<farm>/fields/<slug>/derived/tables/ndvi_year_crop_join.csv
-    shared/cdl/rasters/CDL_<year>_<state_fips>.tif
+    growers/<grower>/farms/<farm>/fields/<slug>/satellite/sentinel/<year>/*/*_ndvi.tif
 
+Nothing here depends on where the field is or how its boundary was drawn: a
+field is addressed as ``<grower>:<farm>:<field>`` and every input is a standard
+pipeline output. The crop for a field-year comes from the pipeline's CDL table.
 The NDVI series is Sentinel-2 only. Every scene keeps its own valid-pixel
-fraction so a partially cloudy scene is plotted as partial rather than silently
-treated as a clean observation.
+fraction so a partially cloudy scene is flagged instead of treated as clean.
 """
 
 from __future__ import annotations
@@ -22,21 +23,18 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
-from rasterio.mask import mask
 
-_SKILL_ROOT = Path(__file__).resolve().parents[3]
-_CDL_SRC = _SKILL_ROOT / "soil" / "cdl-cropland" / "src"
-
-# A scene below this valid-pixel fraction is plotted as partial and flagged.
+# A scene below this fraction of the fullest scene's valid pixels is flagged partial.
 PARTIAL_SCENE_VALID_FRAC = 0.90
 # Consecutive scenes further apart than this are reported as an observation gap.
 # Sentinel cadence in these clips is roughly monthly, so 21 days would flag a
 # normal interval; 35 days catches only genuine holes.
 SCENE_GAP_DAYS = 35
+
+CDL_TABLE_PATTERN = "*_cdl_*_full_composition.csv"
 
 
 @dataclass(frozen=True)
@@ -65,26 +63,16 @@ def pipeline_root() -> Path:
     return Path(root) / "data-pipeline"
 
 
+def farm_dir(base: Path, ref: FieldRef) -> Path:
+    return base / "growers" / ref.grower / "farms" / ref.farm
+
+
 def field_dir(base: Path, ref: FieldRef) -> Path:
-    return base / "growers" / ref.grower / "farms" / ref.farm / "fields" / ref.field_slug
-
-
-def load_field_geometry(base: Path, ref: FieldRef) -> tuple[gpd.GeoDataFrame, str]:
-    """The field polygon (EPSG:4326) plus its two-digit state FIPS code."""
-    path = base / "growers" / ref.grower / "farms" / ref.farm / "boundary" / "field_boundaries.geojson"
-    if not path.exists():
-        sys.exit(f"ERROR: missing boundary file {path}")
-    gdf = gpd.read_file(path)
-    row = gdf[gdf["field_id"] == ref.field_slug]
-    if row.empty:
-        sys.exit(f"ERROR: {ref.field_slug} not in {path}")
-    row = row.to_crs("EPSG:4326").reset_index(drop=True)
-    state_fips = str(row.iloc[0].get("state_fips", "")).zfill(2)
-    return row, state_fips
+    return farm_dir(base, ref) / "fields" / ref.field_slug
 
 
 def load_weather(root: Path) -> pd.DataFrame:
-    """Daily NASA POWER rows with SI columns used by the dashboard."""
+    """Daily NASA POWER rows with the columns used by the dashboard."""
     path = root / "weather" / "daily_weather.csv"
     if not path.exists():
         sys.exit(f"ERROR: missing weather file {path}")
@@ -98,7 +86,6 @@ def load_weather(root: Path) -> pd.DataFrame:
     if df.empty:
         sys.exit(f"ERROR: no usable dates in {path}")
     df["year"] = df["date"].dt.year
-    df["doy"] = df["date"].dt.dayofyear
     df["tmax_c"] = df["T2M_MAX"].astype(float)
     df["tmin_c"] = df["T2M_MIN"].astype(float)
     df["tmean_c"] = df["T2M"].astype(float) if "T2M" in df.columns else (df.tmax_c + df.tmin_c) / 2
@@ -106,21 +93,44 @@ def load_weather(root: Path) -> pd.DataFrame:
     return df
 
 
-def load_crop_table(root: Path) -> pd.DataFrame:
-    """Year -> CDL crop rows built by the pipeline's NDVI composite step."""
-    path = root / "derived" / "tables" / "ndvi_year_crop_join.csv"
-    if not path.exists():
-        sys.exit(f"ERROR: missing crop table {path}")
+def load_cdl_table(base: Path, ref: FieldRef) -> tuple[pd.DataFrame, Path]:
+    """The farm's CDL composition rows for this field, plus the table path."""
+    tables = farm_dir(base, ref) / "derived" / "tables"
+    matches = sorted(tables.glob(CDL_TABLE_PATTERN))
+    if not matches:
+        sys.exit(f"ERROR: no CDL composition table ({CDL_TABLE_PATTERN}) in {tables}")
+    path = matches[-1]
     df = pd.read_csv(path)
+    needed = {"field_id", "year", "crop_name", "pct"}
+    if needed - set(df.columns):
+        sys.exit(f"ERROR: {path} is missing columns {sorted(needed - set(df.columns))}")
+    df = df[df["field_id"] == ref.field_slug].copy()
+    if df.empty:
+        sys.exit(f"ERROR: {ref.field_slug} has no rows in {path}")
     df["year"] = df["year"].astype(int)
-    return df
+    return df, path
 
 
-def crop_for_year(crop_table: pd.DataFrame, year: int) -> str:
-    row = crop_table[crop_table["year"] == year]
-    if row.empty:
-        return "Unknown"
-    return str(row.iloc[0]["crop_name"])
+def cdl_crop_year(cdl: pd.DataFrame, year: int, table_path: Path, base: Path) -> dict[str, object]:
+    """Majority CDL crop for the field-year, its share, and the runner-up if any."""
+    rows = cdl[cdl["year"] == year].sort_values("pct", ascending=False)
+    if rows.empty:
+        years = sorted(int(y) for y in cdl["year"].unique())
+        sys.exit(
+            f"ERROR: the CDL table has no rows for {year} (it covers {years[0]}-{years[-1]}); "
+            "the crop for this field-year is not available from the pipeline"
+        )
+    top = rows.iloc[0]
+    second = rows.iloc[1] if len(rows) > 1 else None
+    return {
+        "crop": str(top["crop_name"]),
+        "purity": float(top["pct"]),
+        "year": year,
+        "runner_up": None
+        if second is None
+        else {"crop": str(second["crop_name"]), "pct": float(second["pct"])},
+        "source": str(table_path.relative_to(base)),
+    }
 
 
 def load_sentinel_scenes(base: Path, root: Path, year: int) -> pd.DataFrame:
@@ -153,24 +163,17 @@ def load_sentinel_scenes(base: Path, root: Path, year: int) -> pd.DataFrame:
 
 
 def scene_stats(path: Path) -> dict[str, float]:
-    """Mean, p10 and p90 NDVI over valid pixels, plus the valid-pixel fraction."""
+    """Mean, p10 and p90 NDVI over valid pixels, plus the valid-pixel count."""
     with rasterio.open(path) as ds:
         array = ds.read(1, masked=True)
     values = array.compressed().astype("float64")
     if values.size == 0:
-        return {
-            "mean": float("nan"),
-            "p10": float("nan"),
-            "p90": float("nan"),
-            "valid_px": 0,
-            "valid_frac": 0.0,
-        }
+        return {"mean": float("nan"), "p10": float("nan"), "p90": float("nan"), "valid_px": 0}
     return {
         "mean": float(values.mean()),
         "p10": float(np.percentile(values, 10)),
         "p90": float(np.percentile(values, 90)),
         "valid_px": int(values.size),
-        "valid_frac": float(values.size / array.size),
     }
 
 
@@ -204,56 +207,6 @@ def load_ndvi_series(
     return df.dropna(subset=["mean"]).reset_index(drop=True)
 
 
-def cdl_composition(
-    geom, state_fips: str, year: int, base: Path
-) -> pd.DataFrame:
-    """Full CDL pixel composition for one field-year, including non-crop classes.
-
-    Purity is computed over every zonal pixel so a field that is partly wetland or
-    developed cannot look like a pure crop field.
-    """
-    sys.path.insert(0, str(_CDL_SRC))
-    from cdl_reporting import CDL_CODES  # noqa: E402
-
-    raster = base / "shared" / "cdl" / "rasters" / f"CDL_{year}_{state_fips}.tif"
-    if not raster.exists():
-        return pd.DataFrame(columns=["crop_code", "crop_name", "pixels", "pct"])
-    with rasterio.open(raster) as ds:
-        projected = gpd.GeoSeries([geom], crs="EPSG:4326").to_crs(ds.crs)
-        data, _ = mask(
-            ds, [projected.iloc[0].__geo_interface__], crop=True, filled=True
-        )
-    values = data[data > 0].ravel()
-    if values.size == 0:
-        return pd.DataFrame(columns=["crop_code", "crop_name", "pixels", "pct"])
-    codes, counts = np.unique(values.astype("int32"), return_counts=True)
-    total = int(counts.sum())
-    rows = [
-        {
-            "crop_code": int(code),
-            "crop_name": CDL_CODES.get(int(code), f"Code_{int(code)}"),
-            "pixels": int(count),
-            "pct": round(float(count) / total * 100.0, 2),
-        }
-        for code, count in zip(codes, counts)
-    ]
-    return pd.DataFrame(rows).sort_values("pct", ascending=False).reset_index(drop=True)
-
-
-def cdl_crop_year(base: Path, geom, state_fips: str, year: int) -> dict[str, object]:
-    """Majority CDL crop for the field-year with its share of all zonal pixels."""
-    comp = cdl_composition(geom, state_fips, year, base)
-    if comp.empty:
-        return {"crop": "Unknown", "purity": 0.0, "year": year, "source": "unavailable"}
-    top = comp.iloc[0]
-    return {
-        "crop": str(top["crop_name"]),
-        "purity": float(top["pct"]),
-        "year": year,
-        "source": f"shared/cdl/rasters/CDL_{year}_{state_fips}.tif",
-    }
-
-
 def season_bounds(year: int, start_md: str, end_md: str) -> tuple[date, date]:
     """Season window from two MM-DD strings applied to ``year``."""
     start_month, start_day = (int(part) for part in start_md.split("-"))
@@ -262,7 +215,7 @@ def season_bounds(year: int, start_md: str, end_md: str) -> tuple[date, date]:
 
 
 def season_slice(weather: pd.DataFrame, year: int, start: date, end: date) -> pd.DataFrame:
-    """Weather rows for one year inside the season window, with gap checks."""
+    """Weather rows for one year inside the season window, with a gap check."""
     season = weather[
         (weather["year"] == year)
         & (weather["date"].dt.date >= start)

@@ -1,0 +1,348 @@
+{
+  "field": {
+    "grower": "wrightland-brothers",
+    "farm": "wrightland",
+    "field_slug": "wrightland-lc-03"
+  },
+  "year": 2022,
+  "crop": {
+    "name": "Soybeans",
+    "cdl_purity_pct": 96.5,
+    "cdl_runner_up": {
+      "crop": "Cotton",
+      "pct": 3.21
+    },
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2019_2023_full_composition.csv"
+  },
+  "season": {
+    "start": "2022-04-01",
+    "end": "2022-10-31",
+    "days": 214
+  },
+  "sources": {
+    "ndvi": "satellite/sentinel/<year>/*/*_ndvi.tif (Sentinel-2)",
+    "weather": "weather/daily_weather.csv (NASA POWER)",
+    "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)"
+  },
+  "metrics": {
+    "days": 214,
+    "season_start": "2022-04-01",
+    "season_end": "2022-10-31",
+    "precip_total_mm": 670.430419001,
+    "precip_max_day_mm": 43.580017,
+    "precip_max_day": "2022-04-05",
+    "wet_days": 53,
+    "dry_days": 161,
+    "hot_days_35c": 33,
+    "frost_days": 2,
+    "tmax_mean_c": 29.335140934579435,
+    "tmax_max_c": 39.309998,
+    "tmin_min_c": -0.65997314,
+    "gdd_total_c": 2698.4500425000015,
+    "gdd_half_date": "2022-07-21"
+  },
+  "scenes": [
+    {
+      "scene_date": "2022-04-03",
+      "mean_ndvi": 0.2461,
+      "p10": 0.1483,
+      "p90": 0.3457,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.623
+    },
+    {
+      "scene_date": "2022-05-10",
+      "mean_ndvi": 0.1597,
+      "p10": 0.1168,
+      "p90": 0.1939,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 13.294
+    },
+    {
+      "scene_date": "2022-06-19",
+      "mean_ndvi": 0.1576,
+      "p10": 0.1348,
+      "p90": 0.1616,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.003
+    },
+    {
+      "scene_date": "2022-07-24",
+      "mean_ndvi": 0.5259,
+      "p10": 0.3874,
+      "p90": 0.6198,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.288
+    },
+    {
+      "scene_date": "2022-08-06",
+      "mean_ndvi": 0.6425,
+      "p10": 0.5408,
+      "p90": 0.7029,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 3.029
+    },
+    {
+      "scene_date": "2022-09-12",
+      "mean_ndvi": 0.6627,
+      "p10": 0.617,
+      "p90": 0.6868,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.001
+    },
+    {
+      "scene_date": "2022-10-17",
+      "mean_ndvi": 0.1996,
+      "p10": 0.1799,
+      "p90": 0.2129,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.002
+    }
+  ],
+  "scene_cadence": {
+    "scene_count": 7,
+    "median_interval_days": 36.0,
+    "largest_interval_days": 40.0,
+    "partial_scenes": 0
+  },
+  "events": [
+    {
+      "kind": "heavy_rain",
+      "start": "2022-04-05",
+      "end": "2022-04-05",
+      "days": 1,
+      "magnitude": 43.580017,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 43.6 mm on Apr 05",
+      "score": 1.7157487007874015,
+      "highlight": true
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2022-04-13",
+      "end": "2022-04-13",
+      "days": 1,
+      "magnitude": 28.799988,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 28.8 mm on Apr 13",
+      "score": 1.1338577952755906,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2022-05-21",
+      "end": "2022-05-21",
+      "days": 1,
+      "magnitude": 30.619995,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 30.6 mm on May 21",
+      "score": 1.2055116141732285,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2022-10-29",
+      "end": "2022-10-29",
+      "days": 1,
+      "magnitude": 33.440002,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 33.4 mm on Oct 29",
+      "score": 1.3165355118110238,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2022-06-11",
+      "end": "2022-06-25",
+      "days": 15,
+      "magnitude": 15.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 15 days (Jun 11\u2013Jun 25)",
+      "score": 1.0714285714285714,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2022-06-27",
+      "end": "2022-07-12",
+      "days": 16,
+      "magnitude": 16.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 16 days (Jun 27\u2013Jul 12)",
+      "score": 1.1428571428571428,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2022-09-11",
+      "end": "2022-10-11",
+      "days": 31,
+      "magnitude": 31.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 31 days (Sep 11\u2013Oct 11)",
+      "score": 2.2142857142857144,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2022-07-05",
+      "end": "2022-07-08",
+      "days": 4,
+      "magnitude": 38.0,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 4 days (Jul 05\u2013Jul 08), peak 38.0 \u00b0C",
+      "score": 1.3333333333333333,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2022-07-11",
+      "end": "2022-07-16",
+      "days": 6,
+      "magnitude": 38.51001,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 6 days (Jul 11\u2013Jul 16), peak 38.5 \u00b0C",
+      "score": 2.0,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2022-07-19",
+      "end": "2022-07-28",
+      "days": 10,
+      "magnitude": 39.309998,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 10 days (Jul 19\u2013Jul 28), peak 39.3 \u00b0C",
+      "score": 3.3333333333333335,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2022-09-18",
+      "end": "2022-09-21",
+      "days": 4,
+      "magnitude": 38.669983,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 4 days (Sep 18\u2013Sep 21), peak 38.7 \u00b0C",
+      "score": 1.3333333333333333,
+      "highlight": false
+    },
+    {
+      "kind": "frost",
+      "start": "2022-04-01",
+      "end": "2022-10-19",
+      "days": 2,
+      "magnitude": -0.65997314,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Frost 2 day(s), first Apr 01, last Oct 19",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_peak",
+      "start": "2022-09-12",
+      "end": "2022-09-12",
+      "days": 1,
+      "magnitude": 0.662653898605337,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI peak 0.66 on Sep 12",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_drop",
+      "start": "2022-09-12",
+      "end": "2022-10-17",
+      "days": 1,
+      "magnitude": -0.46308189125359545,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI fell from 0.66 to 0.20 between Sep 12 and Oct 17",
+      "score": 3.0872126083573033,
+      "highlight": false,
+      "value_from": 0.662653898605337,
+      "value_to": 0.19957200735174155
+    },
+    {
+      "kind": "ndvi_greenup",
+      "start": "2022-06-19",
+      "end": "2022-07-24",
+      "days": 1,
+      "magnitude": 0.3682559795346416,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI rose from 0.16 to 0.53 between Jun 19 and Jul 24",
+      "score": 2.4550398635642776,
+      "highlight": false,
+      "value_from": 0.15761598163924018,
+      "value_to": 0.5258719611738818
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2022-04-03",
+      "end": "2022-05-10",
+      "days": 37,
+      "magnitude": 37.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 37 days (Apr 03\u2013May 10)",
+      "score": 1.0571428571428572,
+      "highlight": false
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2022-05-10",
+      "end": "2022-06-19",
+      "days": 40,
+      "magnitude": 40.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 40 days (May 10\u2013Jun 19)",
+      "score": 1.1428571428571428,
+      "highlight": false
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2022-08-06",
+      "end": "2022-09-12",
+      "days": 37,
+      "magnitude": 37.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 37 days (Aug 06\u2013Sep 12)",
+      "score": 1.0571428571428572,
+      "highlight": false
+    }
+  ],
+  "captions": [
+    "01 NDVI (soybeans): rose 0.16 (Jun 19) \u2192 0.53 (Jul 24); largest fall 0.66 (Sep 12) \u2192 0.20 (Oct 17).",
+    "02 Rain: 670 mm for the season; heaviest day 43.6 mm (Apr 05).",
+    "02 Dry: 31 consecutive days under 2.5 mm (Sep 11\u2013Oct 11).",
+    "03 Heat: 10 days \u2265 35 \u00b0C (Jul 19\u2013Jul 28), peak 39.3 \u00b0C.",
+    "04 GDD: 2698 \u00b0C-day by season end; half reached Jul 21."
+  ],
+  "outputs": {
+    "dashboard_png": "wrightland-lc-03_2022_dashboard.png",
+    "aligned_daily_csv": "eda/field-season-story/wrightland-lc-03/wrightland-lc-03_2022_aligned_daily.csv"
+  }
+}

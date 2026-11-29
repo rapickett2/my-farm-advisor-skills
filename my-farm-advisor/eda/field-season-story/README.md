@@ -13,7 +13,7 @@ For each year requested, in [`dashboards/`](dashboards/):
 | File | Content |
 |---|---|
 | `<field>_<year>_dashboard.png` | Four panels on one date axis: NDVI, precipitation, temperature/extremes, cumulative GDD, plus generated captions |
-| `<field>_<year>_events.json` | Crop and CDL purity, season metrics, per-scene NDVI, detected events, captions |
+| `<field>_<year>_events.json` | Crop and CDL purity, season metrics, per-scene NDVI (with valid-pixel fraction), detected events, captions |
 
 An aligned daily CSV (rain, Tmax/Tmin, daily and cumulative GDD) is written to the runtime
 `eda/field-season-story/<field>/` folder and is not committed.
@@ -24,7 +24,9 @@ Field `wrightland-lc-03` (Lee Co., AR; grower-drawn boundary):
 
 | Year | CDL crop | Image |
 |---|---|---|
-| 2021 | Corn | [`wrightland-lc-03_2021_dashboard.png`](dashboards/wrightland-lc-03_2021_dashboard.png) |
+| 2021 | Corn (CDL 96.4%) | [`wrightland-lc-03_2021_dashboard.png`](dashboards/wrightland-lc-03_2021_dashboard.png) |
+| 2022 | Soybeans (CDL 96.5%) | [`wrightland-lc-03_2022_dashboard.png`](dashboards/wrightland-lc-03_2022_dashboard.png) |
+| 2023 | Soybeans (CDL 96.8%) | [`wrightland-lc-03_2023_dashboard.png`](dashboards/wrightland-lc-03_2023_dashboard.png) |
 
 ## Scope
 

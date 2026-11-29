@@ -1,0 +1,312 @@
+{
+  "field": {
+    "grower": "wrightland-brothers",
+    "farm": "wrightland",
+    "field_slug": "wrightland-lc-03"
+  },
+  "year": 2023,
+  "crop": {
+    "name": "Soybeans",
+    "cdl_purity_pct": 96.79,
+    "cdl_runner_up": {
+      "crop": "Corn",
+      "pct": 2.92
+    },
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2019_2023_full_composition.csv"
+  },
+  "season": {
+    "start": "2023-04-01",
+    "end": "2023-10-31",
+    "days": 214
+  },
+  "sources": {
+    "ndvi": "satellite/sentinel/<year>/*/*_ndvi.tif (Sentinel-2)",
+    "weather": "weather/daily_weather.csv (NASA POWER)",
+    "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)"
+  },
+  "metrics": {
+    "days": 214,
+    "season_start": "2023-04-01",
+    "season_end": "2023-10-31",
+    "precip_total_mm": 605.509703619,
+    "precip_max_day_mm": 48.380005,
+    "precip_max_day": "2023-04-21",
+    "wet_days": 54,
+    "dry_days": 160,
+    "hot_days_35c": 33,
+    "frost_days": 1,
+    "tmax_mean_c": 29.506309985981307,
+    "tmax_max_c": 40.859985,
+    "tmin_min_c": -1.3200073,
+    "gdd_total_c": 2739.290066,
+    "gdd_half_date": "2023-07-24"
+  },
+  "scenes": [
+    {
+      "scene_date": "2023-04-30",
+      "mean_ndvi": 0.1281,
+      "p10": 0.1106,
+      "p90": 0.1365,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 2.672
+    },
+    {
+      "scene_date": "2023-05-03",
+      "mean_ndvi": 0.1383,
+      "p10": 0.1118,
+      "p90": 0.1498,
+      "valid_frac": 0.7112,
+      "partial": true,
+      "cloud_cover": 9.59
+    },
+    {
+      "scene_date": "2023-06-24",
+      "mean_ndvi": 0.4543,
+      "p10": 0.3414,
+      "p90": 0.5528,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.002
+    },
+    {
+      "scene_date": "2023-07-27",
+      "mean_ndvi": 0.5343,
+      "p10": 0.4156,
+      "p90": 0.6119,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.367
+    },
+    {
+      "scene_date": "2023-08-18",
+      "mean_ndvi": 0.4481,
+      "p10": 0.3194,
+      "p90": 0.542,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.001
+    },
+    {
+      "scene_date": "2023-09-30",
+      "mean_ndvi": 0.1046,
+      "p10": 0.0904,
+      "p90": 0.1073,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.003
+    },
+    {
+      "scene_date": "2023-10-07",
+      "mean_ndvi": 0.1171,
+      "p10": 0.1,
+      "p90": 0.1239,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.001
+    }
+  ],
+  "scene_cadence": {
+    "scene_count": 7,
+    "median_interval_days": 27.5,
+    "largest_interval_days": 52.0,
+    "partial_scenes": 1
+  },
+  "events": [
+    {
+      "kind": "heavy_rain",
+      "start": "2023-04-21",
+      "end": "2023-04-21",
+      "days": 1,
+      "magnitude": 48.380005,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 48.4 mm on Apr 21",
+      "score": 1.9047246062992127,
+      "highlight": true
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2023-07-21",
+      "end": "2023-07-21",
+      "days": 1,
+      "magnitude": 26.409973,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 26.4 mm on Jul 21",
+      "score": 1.039762716535433,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2023-08-10",
+      "end": "2023-08-10",
+      "days": 1,
+      "magnitude": 26.200012,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 26.2 mm on Aug 10",
+      "score": 1.031496535433071,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2023-08-11",
+      "end": "2023-08-26",
+      "days": 16,
+      "magnitude": 16.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 16 days (Aug 11\u2013Aug 26)",
+      "score": 1.1428571428571428,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2023-10-06",
+      "end": "2023-10-27",
+      "days": 22,
+      "magnitude": 22.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 22 days (Oct 06\u2013Oct 27)",
+      "score": 1.5714285714285714,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2023-06-28",
+      "end": "2023-07-02",
+      "days": 5,
+      "magnitude": 36.849976,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 5 days (Jun 28\u2013Jul 02), peak 36.8 \u00b0C",
+      "score": 1.6666666666666667,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2023-07-26",
+      "end": "2023-07-31",
+      "days": 6,
+      "magnitude": 37.02002,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 6 days (Jul 26\u2013Jul 31), peak 37.0 \u00b0C",
+      "score": 2.0,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2023-08-18",
+      "end": "2023-08-26",
+      "days": 9,
+      "magnitude": 40.859985,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 9 days (Aug 18\u2013Aug 26), peak 40.9 \u00b0C",
+      "score": 3.0,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2023-09-27",
+      "end": "2023-09-30",
+      "days": 4,
+      "magnitude": 35.849976,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 4 days (Sep 27\u2013Sep 30), peak 35.8 \u00b0C",
+      "score": 1.3333333333333333,
+      "highlight": false
+    },
+    {
+      "kind": "frost",
+      "start": "2023-10-31",
+      "end": "2023-10-31",
+      "days": 1,
+      "magnitude": -1.3200073,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Frost 1 day(s), first Oct 31, last Oct 31",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_peak",
+      "start": "2023-07-27",
+      "end": "2023-07-27",
+      "days": 1,
+      "magnitude": 0.534327750377072,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI peak 0.53 on Jul 27",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_drop",
+      "start": "2023-08-18",
+      "end": "2023-09-30",
+      "days": 1,
+      "magnitude": -0.34349925723261754,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI fell from 0.45 to 0.10 between Aug 18 and Sep 30",
+      "score": 2.2899950482174503,
+      "highlight": false,
+      "value_from": 0.448065398007037,
+      "value_to": 0.10456614077441947
+    },
+    {
+      "kind": "ndvi_greenup",
+      "start": "2023-04-30",
+      "end": "2023-06-24",
+      "days": 1,
+      "magnitude": 0.32621951880930256,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI rose from 0.13 to 0.45 between Apr 30 and Jun 24",
+      "score": 2.174796792062017,
+      "highlight": false,
+      "value_from": 0.12808569984576912,
+      "value_to": 0.4543052186550717
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2023-04-30",
+      "end": "2023-06-24",
+      "days": 55,
+      "magnitude": 55.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 55 days (Apr 30\u2013Jun 24)",
+      "score": 1.5714285714285714,
+      "highlight": false
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2023-08-18",
+      "end": "2023-09-30",
+      "days": 43,
+      "magnitude": 43.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 43 days (Aug 18\u2013Sep 30)",
+      "score": 1.2285714285714286,
+      "highlight": false
+    }
+  ],
+  "captions": [
+    "01 NDVI (soybeans): rose 0.13 (Apr 30) \u2192 0.45 (Jun 24); largest fall 0.45 (Aug 18) \u2192 0.10 (Sep 30).",
+    "02 Rain: 606 mm for the season; heaviest day 48.4 mm (Apr 21).",
+    "02 Dry: 22 consecutive days under 2.5 mm (Oct 06\u2013Oct 27).",
+    "03 Heat: 9 days \u2265 35 \u00b0C (Aug 18\u2013Aug 26), peak 40.9 \u00b0C.",
+    "04 GDD: 2739 \u00b0C-day by season end; half reached Jul 24."
+  ],
+  "outputs": {
+    "dashboard_png": "wrightland-lc-03_2023_dashboard.png",
+    "aligned_daily_csv": "eda/field-season-story/wrightland-lc-03/wrightland-lc-03_2023_aligned_daily.csv"
+  }
+}
