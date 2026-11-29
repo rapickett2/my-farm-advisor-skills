@@ -1,0 +1,332 @@
+{
+  "field": {
+    "grower": "wrightland-brothers",
+    "farm": "wrightland",
+    "field_slug": "wrightland-lc-03"
+  },
+  "year": 2025,
+  "crop": {
+    "name": "Fallow/Idle Cropland",
+    "cdl_purity_pct": 98.1,
+    "cdl_runner_up": {
+      "crop": "Cotton",
+      "pct": 0.73
+    },
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2021_2025_full_composition.csv"
+  },
+  "season": {
+    "start": "2025-04-01",
+    "end": "2025-10-31",
+    "days": 214
+  },
+  "sources": {
+    "ndvi": "satellite/sentinel/<year>/*/*_ndvi.tif (Sentinel-2)",
+    "weather": "weather/daily_weather.csv (NASA POWER)",
+    "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)"
+  },
+  "metrics": {
+    "days": 214,
+    "season_start": "2025-04-01",
+    "season_end": "2025-10-31",
+    "precip_total_mm": 992.890012395,
+    "precip_max_day_mm": 90.900024,
+    "precip_max_day": "2025-04-05",
+    "wet_days": 64,
+    "dry_days": 150,
+    "hot_days_35c": 33,
+    "frost_days": 0,
+    "tmax_mean_c": 29.4593925,
+    "tmax_max_c": 40.51001,
+    "tmin_min_c": 2.2299805,
+    "gdd_total_c": 2827.4550460000014,
+    "gdd_half_date": "2025-07-20"
+  },
+  "scenes": [
+    {
+      "scene_date": "2025-04-09",
+      "mean_ndvi": 0.1297,
+      "p10": 0.095,
+      "p90": 0.1533,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.021
+    },
+    {
+      "scene_date": "2025-05-22",
+      "mean_ndvi": 0.1237,
+      "p10": 0.0865,
+      "p90": 0.1561,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.199
+    },
+    {
+      "scene_date": "2025-06-10",
+      "mean_ndvi": 0.1709,
+      "p10": 0.0963,
+      "p90": 0.2736,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.92
+    },
+    {
+      "scene_date": "2025-07-28",
+      "mean_ndvi": 0.1342,
+      "p10": 0.0403,
+      "p90": 0.2729,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.789
+    },
+    {
+      "scene_date": "2025-08-15",
+      "mean_ndvi": 0.0675,
+      "p10": 0.0484,
+      "p90": 0.083,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.442
+    },
+    {
+      "scene_date": "2025-09-29",
+      "mean_ndvi": 0.0899,
+      "p10": 0.0692,
+      "p90": 0.1,
+      "valid_frac": 0.5822,
+      "partial": true,
+      "cloud_cover": 0.341
+    },
+    {
+      "scene_date": "2025-10-14",
+      "mean_ndvi": 0.1273,
+      "p10": 0.0785,
+      "p90": 0.2001,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.001
+    }
+  ],
+  "scene_cadence": {
+    "scene_count": 7,
+    "median_interval_days": 31.0,
+    "largest_interval_days": 48.0,
+    "partial_scenes": 1
+  },
+  "events": [
+    {
+      "kind": "heavy_rain",
+      "start": "2025-04-02",
+      "end": "2025-04-02",
+      "days": 1,
+      "magnitude": 27.76001,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 27.8 mm on Apr 02",
+      "score": 1.0929137795275592,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-04-03",
+      "end": "2025-04-03",
+      "days": 1,
+      "magnitude": 61.570007,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 61.6 mm on Apr 03",
+      "score": 2.4240160236220474,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-04-04",
+      "end": "2025-04-04",
+      "days": 1,
+      "magnitude": 32.659973,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 32.7 mm on Apr 04",
+      "score": 1.2858257086614173,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-04-05",
+      "end": "2025-04-05",
+      "days": 1,
+      "magnitude": 90.900024,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 90.9 mm on Apr 05",
+      "score": 3.578741102362205,
+      "highlight": true
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-05-24",
+      "end": "2025-05-24",
+      "days": 1,
+      "magnitude": 42.450012,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 42.5 mm on May 24",
+      "score": 1.67126031496063,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-06-14",
+      "end": "2025-06-14",
+      "days": 1,
+      "magnitude": 28.01001,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 28.0 mm on Jun 14",
+      "score": 1.1027562992125985,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-10-06",
+      "end": "2025-10-06",
+      "days": 1,
+      "magnitude": 42.409973,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 42.4 mm on Oct 06",
+      "score": 1.669683976377953,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2025-10-25",
+      "end": "2025-10-25",
+      "days": 1,
+      "magnitude": 29.140015,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 29.1 mm on Oct 25",
+      "score": 1.14724468503937,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2025-07-16",
+      "end": "2025-07-30",
+      "days": 15,
+      "magnitude": 15.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 15 days (Jul 16\u2013Jul 30)",
+      "score": 1.0714285714285714,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2025-07-22",
+      "end": "2025-07-24",
+      "days": 3,
+      "magnitude": 36.289978,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 3 days (Jul 22\u2013Jul 24), peak 36.3 \u00b0C",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2025-07-28",
+      "end": "2025-07-30",
+      "days": 3,
+      "magnitude": 37.789978,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 3 days (Jul 28\u2013Jul 30), peak 37.8 \u00b0C",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2025-08-07",
+      "end": "2025-08-20",
+      "days": 14,
+      "magnitude": 40.51001,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 14 days (Aug 07\u2013Aug 20), peak 40.5 \u00b0C",
+      "score": 4.666666666666667,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2025-09-11",
+      "end": "2025-09-18",
+      "days": 8,
+      "magnitude": 37.140015,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 8 days (Sep 11\u2013Sep 18), peak 37.1 \u00b0C",
+      "score": 2.6666666666666665,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_peak",
+      "start": "2025-06-10",
+      "end": "2025-06-10",
+      "days": 1,
+      "magnitude": 0.1709270225926118,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI peak 0.17 on Jun 10",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2025-04-09",
+      "end": "2025-05-22",
+      "days": 43,
+      "magnitude": 43.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 43 days (Apr 09\u2013May 22)",
+      "score": 1.2285714285714286,
+      "highlight": false
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2025-06-10",
+      "end": "2025-07-28",
+      "days": 48,
+      "magnitude": 48.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 48 days (Jun 10\u2013Jul 28)",
+      "score": 1.3714285714285714,
+      "highlight": false
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2025-08-15",
+      "end": "2025-10-14",
+      "days": 60,
+      "magnitude": 60.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 60 days (Aug 15\u2013Oct 14)",
+      "score": 1.7142857142857142,
+      "highlight": false
+    }
+  ],
+  "captions": [
+    "01 NDVI: peaked 0.17 (Jun 10). 1 partial scene(s) excluded.",
+    "02 Rain: 993 mm for the season; heaviest day 90.9 mm (Apr 05).",
+    "02 Dry: 15 consecutive days under 2.5 mm (Jul 16\u2013Jul 30).",
+    "03 Heat: 14 days \u2265 35 \u00b0C (Aug 07\u2013Aug 20), peak 40.5 \u00b0C.",
+    "04 GDD: 2827 \u00b0C-day by season end; half reached Jul 20."
+  ],
+  "outputs": {
+    "dashboard_png": "wrightland-lc-03_2025_dashboard.png",
+    "aligned_daily_csv": "eda/field-season-story/wrightland-lc-03/wrightland-lc-03_2025_aligned_daily.csv"
+  }
+}

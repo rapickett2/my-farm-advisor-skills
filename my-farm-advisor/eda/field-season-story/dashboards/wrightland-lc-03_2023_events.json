@@ -12,7 +12,7 @@
       "crop": "Corn",
       "pct": 2.92
     },
-    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2019_2023_full_composition.csv"
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2021_2025_full_composition.csv"
   },
   "season": {
     "start": "2023-04-01",
@@ -299,7 +299,7 @@
     }
   ],
   "captions": [
-    "01 NDVI (soybeans): rose 0.13 (Apr 30) \u2192 0.45 (Jun 24); largest fall 0.45 (Aug 18) \u2192 0.10 (Sep 30).",
+    "01 NDVI (soybeans): rose 0.13 (Apr 30) \u2192 0.45 (Jun 24); largest fall 0.45 (Aug 18) \u2192 0.10 (Sep 30). 1 partial scene(s) excluded.",
     "02 Rain: 606 mm for the season; heaviest day 48.4 mm (Apr 21).",
     "02 Dry: 22 consecutive days under 2.5 mm (Oct 06\u2013Oct 27).",
     "03 Heat: 9 days \u2265 35 \u00b0C (Aug 18\u2013Aug 26), peak 40.9 \u00b0C.",

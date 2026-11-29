@@ -1,0 +1,322 @@
+{
+  "field": {
+    "grower": "wrightland-brothers",
+    "farm": "wrightland",
+    "field_slug": "wrightland-lc-03"
+  },
+  "year": 2024,
+  "crop": {
+    "name": "Soybeans",
+    "cdl_purity_pct": 98.98,
+    "cdl_runner_up": {
+      "crop": "Cotton",
+      "pct": 0.44
+    },
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2021_2025_full_composition.csv"
+  },
+  "season": {
+    "start": "2024-04-01",
+    "end": "2024-10-31",
+    "days": 214
+  },
+  "sources": {
+    "ndvi": "satellite/sentinel/<year>/*/*_ndvi.tif (Sentinel-2)",
+    "weather": "weather/daily_weather.csv (NASA POWER)",
+    "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)"
+  },
+  "metrics": {
+    "days": 214,
+    "season_start": "2024-04-01",
+    "season_end": "2024-10-31",
+    "precip_total_mm": 719.780396912,
+    "precip_max_day_mm": 69.78998,
+    "precip_max_day": "2024-09-12",
+    "wet_days": 56,
+    "dry_days": 158,
+    "hot_days_35c": 35,
+    "frost_days": 0,
+    "tmax_mean_c": 29.687151158878507,
+    "tmax_max_c": 39.97998,
+    "tmin_min_c": 2.8099976,
+    "gdd_total_c": 2807.1348890000017,
+    "gdd_half_date": "2024-07-17"
+  },
+  "scenes": [
+    {
+      "scene_date": "2024-04-12",
+      "mean_ndvi": 0.1665,
+      "p10": 0.1322,
+      "p90": 0.1985,
+      "valid_frac": 0.7677,
+      "partial": true,
+      "cloud_cover": 0.015
+    },
+    {
+      "scene_date": "2024-05-09",
+      "mean_ndvi": 0.1676,
+      "p10": 0.1486,
+      "p90": 0.1753,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.014
+    },
+    {
+      "scene_date": "2024-06-13",
+      "mean_ndvi": 0.5179,
+      "p10": 0.4171,
+      "p90": 0.6089,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.002
+    },
+    {
+      "scene_date": "2024-07-11",
+      "mean_ndvi": 0.6265,
+      "p10": 0.5596,
+      "p90": 0.6689,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 1.094
+    },
+    {
+      "scene_date": "2024-08-20",
+      "mean_ndvi": 0.4816,
+      "p10": 0.4183,
+      "p90": 0.5418,
+      "valid_frac": 1.0,
+      "partial": false,
+      "cloud_cover": 0.097
+    },
+    {
+      "scene_date": "2024-09-09",
+      "mean_ndvi": 0.215,
+      "p10": 0.185,
+      "p90": 0.2483,
+      "valid_frac": 0.2694,
+      "partial": true,
+      "cloud_cover": 0.289
+    },
+    {
+      "scene_date": "2024-10-19",
+      "mean_ndvi": 0.1409,
+      "p10": 0.0963,
+      "p90": 0.2045,
+      "valid_frac": 0.8199,
+      "partial": true,
+      "cloud_cover": 0.002
+    }
+  ],
+  "scene_cadence": {
+    "scene_count": 7,
+    "median_interval_days": 31.5,
+    "largest_interval_days": 40.0,
+    "partial_scenes": 3
+  },
+  "events": [
+    {
+      "kind": "heavy_rain",
+      "start": "2024-04-09",
+      "end": "2024-04-09",
+      "days": 1,
+      "magnitude": 37.710022,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 37.7 mm on Apr 09",
+      "score": 1.4846465354330711,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2024-05-31",
+      "end": "2024-05-31",
+      "days": 1,
+      "magnitude": 25.76001,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 25.8 mm on May 31",
+      "score": 1.0141736220472441,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2024-09-12",
+      "end": "2024-09-12",
+      "days": 1,
+      "magnitude": 69.78998,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 69.8 mm on Sep 12",
+      "score": 2.7476370078740158,
+      "highlight": true
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2024-09-15",
+      "end": "2024-09-15",
+      "days": 1,
+      "magnitude": 30.619995,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 30.6 mm on Sep 15",
+      "score": 1.2055116141732285,
+      "highlight": false
+    },
+    {
+      "kind": "heavy_rain",
+      "start": "2024-09-27",
+      "end": "2024-09-27",
+      "days": 1,
+      "magnitude": 44.150024,
+      "unit": "mm",
+      "panel": "02",
+      "label": "Heavy rain 44.2 mm on Sep 27",
+      "score": 1.7381899212598426,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2024-07-29",
+      "end": "2024-08-13",
+      "days": 16,
+      "magnitude": 16.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 16 days (Jul 29\u2013Aug 13)",
+      "score": 1.1428571428571428,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2024-08-15",
+      "end": "2024-08-28",
+      "days": 14,
+      "magnitude": 14.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 14 days (Aug 15\u2013Aug 28)",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "dry_spell",
+      "start": "2024-09-28",
+      "end": "2024-10-25",
+      "days": 28,
+      "magnitude": 28.0,
+      "unit": "days",
+      "panel": "02",
+      "label": "Dry spell 28 days (Sep 28\u2013Oct 25)",
+      "score": 2.0,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2024-07-02",
+      "end": "2024-07-04",
+      "days": 3,
+      "magnitude": 38.76001,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 3 days (Jul 02\u2013Jul 04), peak 38.8 \u00b0C",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2024-07-12",
+      "end": "2024-07-16",
+      "days": 5,
+      "magnitude": 37.559998,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 5 days (Jul 12\u2013Jul 16), peak 37.6 \u00b0C",
+      "score": 1.6666666666666667,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2024-07-29",
+      "end": "2024-08-06",
+      "days": 9,
+      "magnitude": 38.320007,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 9 days (Jul 29\u2013Aug 06), peak 38.3 \u00b0C",
+      "score": 3.0,
+      "highlight": true
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2024-08-13",
+      "end": "2024-08-18",
+      "days": 6,
+      "magnitude": 37.98999,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 6 days (Aug 13\u2013Aug 18), peak 38.0 \u00b0C",
+      "score": 2.0,
+      "highlight": false
+    },
+    {
+      "kind": "heat_wave",
+      "start": "2024-08-23",
+      "end": "2024-08-29",
+      "days": 7,
+      "magnitude": 39.97998,
+      "unit": "degC",
+      "panel": "03",
+      "label": "Heat wave 7 days (Aug 23\u2013Aug 29), peak 40.0 \u00b0C",
+      "score": 2.3333333333333335,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_peak",
+      "start": "2024-07-11",
+      "end": "2024-07-11",
+      "days": 1,
+      "magnitude": 0.6264957846545752,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI peak 0.63 on Jul 11",
+      "score": 1.0,
+      "highlight": false
+    },
+    {
+      "kind": "ndvi_greenup",
+      "start": "2024-05-09",
+      "end": "2024-06-13",
+      "days": 1,
+      "magnitude": 0.3503532781606359,
+      "unit": "ndvi",
+      "panel": "01",
+      "label": "NDVI rose from 0.17 to 0.52 between May 09 and Jun 13",
+      "score": 2.335688521070906,
+      "highlight": false,
+      "value_from": 0.1675597825369226,
+      "value_to": 0.5179130606975585
+    },
+    {
+      "kind": "scene_gap",
+      "start": "2024-07-11",
+      "end": "2024-08-20",
+      "days": 40,
+      "magnitude": 40.0,
+      "unit": "days",
+      "panel": "01",
+      "label": "No Sentinel scene for 40 days (Jul 11\u2013Aug 20)",
+      "score": 1.1428571428571428,
+      "highlight": false
+    }
+  ],
+  "captions": [
+    "01 NDVI (soybeans): rose 0.17 (May 09) \u2192 0.52 (Jun 13); peaked 0.63 (Jul 11). Only 4 usable scenes; timing is approximate.",
+    "02 Rain: 720 mm for the season; heaviest day 69.8 mm (Sep 12).",
+    "02 Dry: 28 consecutive days under 2.5 mm (Sep 28\u2013Oct 25).",
+    "03 Heat: 9 days \u2265 35 \u00b0C (Jul 29\u2013Aug 06), peak 38.3 \u00b0C.",
+    "04 GDD: 2807 \u00b0C-day by season end; half reached Jul 17."
+  ],
+  "outputs": {
+    "dashboard_png": "wrightland-lc-03_2024_dashboard.png",
+    "aligned_daily_csv": "eda/field-season-story/wrightland-lc-03/wrightland-lc-03_2024_aligned_daily.csv"
+  }
+}

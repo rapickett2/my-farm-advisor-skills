@@ -85,7 +85,10 @@ def build_year(
 
     summary = metrics.summarize(season)
     events = event_rules.detect_events(season, scenes)
-    captions = event_rules.build_captions(summary, events, crop, n_scenes=len(scenes))
+    n_partial = int(scenes["partial"].sum()) if not scenes.empty else 0
+    captions = event_rules.build_captions(
+        summary, events, crop, n_scenes=len(scenes), n_partial=n_partial
+    )
 
     out_png = out_dir / f"{ref.field_slug}_{year}_dashboard.png"
     dashboard.render_dashboard(

@@ -12,7 +12,7 @@
       "crop": "Cotton",
       "pct": 3.21
     },
-    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2019_2023_full_composition.csv"
+    "cdl_source": "growers/wrightland-brothers/farms/wrightland/derived/tables/wrightland_cdl_2021_2025_full_composition.csv"
   },
   "season": {
     "start": "2022-04-01",

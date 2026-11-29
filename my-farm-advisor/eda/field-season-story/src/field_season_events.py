@@ -246,6 +246,7 @@ def build_captions(
     events: list[dict[str, object]],
     crop: str,
     n_scenes: int | None = None,
+    n_partial: int = 0,
 ) -> list[str]:
     """Three to five short callouts, each tied to a date, a number and a panel."""
     captions: list[str] = []
@@ -273,14 +274,25 @@ def build_captions(
             f"{drop['value_from']:.2f} ({pd.Timestamp(drop['start']):%b %d}) → "
             f"{drop['value_to']:.2f} ({pd.Timestamp(drop['end']):%b %d})."
         )
+    elif peak and green:
+        captions.append(
+            f"01 NDVI ({crop.lower()}): rose {green['value_from']:.2f} "
+            f"({pd.Timestamp(green['start']):%b %d}) → {green['value_to']:.2f} "
+            f"({pd.Timestamp(green['end']):%b %d}); peaked {peak['magnitude']:.2f} "
+            f"({pd.Timestamp(peak['start']):%b %d})."
+        )
     elif peak:
         captions.append(
-            f"01 NDVI: canopy peaked {peak['magnitude']:.2f} "
+            f"01 NDVI: peaked {peak['magnitude']:.2f} "
             f"({pd.Timestamp(peak['start']):%b %d})."
         )
 
-    if captions and n_scenes is not None and n_scenes < SPARSE_SCENES:
-        captions[0] += f" Only {n_scenes} scenes this season, so timing is approximate."
+    if captions and n_scenes is not None:
+        usable = n_scenes - n_partial
+        if usable < SPARSE_SCENES:
+            captions[0] += f" Only {usable} usable scenes; timing is approximate."
+        elif n_partial:
+            captions[0] += f" {n_partial} partial scene(s) excluded."
 
     if summary:
         captions.append(

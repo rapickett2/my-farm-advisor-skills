@@ -27,6 +27,8 @@ Field `wrightland-lc-03` (Lee Co., AR; grower-drawn boundary):
 | 2021 | Corn (CDL 96.4%) | [`wrightland-lc-03_2021_dashboard.png`](dashboards/wrightland-lc-03_2021_dashboard.png) |
 | 2022 | Soybeans (CDL 96.5%) | [`wrightland-lc-03_2022_dashboard.png`](dashboards/wrightland-lc-03_2022_dashboard.png) |
 | 2023 | Soybeans (CDL 96.8%) | [`wrightland-lc-03_2023_dashboard.png`](dashboards/wrightland-lc-03_2023_dashboard.png) |
+| 2024 | Soybeans (CDL 99.0%) | [`wrightland-lc-03_2024_dashboard.png`](dashboards/wrightland-lc-03_2024_dashboard.png) |
+| 2025 | Fallow/Idle Cropland (CDL 98.1%) | [`wrightland-lc-03_2025_dashboard.png`](dashboards/wrightland-lc-03_2025_dashboard.png) |
 
 ## Scope
 

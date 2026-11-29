@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
 from datetime import date
@@ -93,10 +94,16 @@ def load_weather(root: Path) -> pd.DataFrame:
     return df
 
 
+def _table_years(path: Path) -> tuple[int, int]:
+    """(end year, start year) from ``<farm>_cdl_<start>_<end>_full_composition.csv``."""
+    match = re.search(r"_cdl_(\d{4})_(\d{4})_full_composition", path.name)
+    return (int(match.group(2)), -int(match.group(1))) if match else (0, 0)
+
+
 def load_cdl_table(base: Path, ref: FieldRef) -> tuple[pd.DataFrame, Path]:
     """The farm's CDL composition rows for this field, plus the table path."""
     tables = farm_dir(base, ref) / "derived" / "tables"
-    matches = sorted(tables.glob(CDL_TABLE_PATTERN))
+    matches = sorted(tables.glob(CDL_TABLE_PATTERN), key=_table_years)
     if not matches:
         sys.exit(f"ERROR: no CDL composition table ({CDL_TABLE_PATTERN}) in {tables}")
     path = matches[-1]

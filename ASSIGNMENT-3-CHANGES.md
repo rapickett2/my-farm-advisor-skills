@@ -24,9 +24,15 @@ except the one-line `eda/INDEX.md` entry and the short assignment section in the
 
 - **Field: `wrightland-lc-03`** (Lee Co., AR, my own approved boundary). Cleanest coverage of the 30
   fields: 7 Sentinel scenes in season each year; some other fields had 3.
-- **Years: 2021–2023.** The pipeline's CDL table covers 2019–2023, and the brief makes CDL tables the
-  required crop source. 2024–2025 would need a crop the pipeline did not produce, so they are not
-  built, and the skill stops with a clear message if asked.
+- **Years: 2021–2025.** The brief says to generate an image for all years of the field, and weather and
+  Sentinel cover 2021–2025. The pipeline's CDL step builds 2019–2023 by default
+  (`DEFAULT_CDL_LATEST_YEAR = 2023` in `ingest/download_cdl.py`, with a comment about a 2026 data
+  rule), yet the shared state rasters for 2024–2025 were already on disk and `lib/paths.py` prefers a
+  `2021_2025` table. 2021–2023 were built first; 2024–2025 were added by rerunning that same step for
+  the Wrightland farm with only the year window changed. `--cdl-years` is ignored in farm mode, so the
+  target-year list was overridden in memory; no repository file was edited. Backed up first: all 13
+  existing tables are byte-identical afterwards, three files were added, and the rotation table (which
+  the rerun rewrote for the new window) was restored to its original.
 - **Same pipeline, different location.** The skill reads only standard pipeline outputs and never the
   boundary file, so it does not depend on how a boundary was drawn. Checked by running the unchanged
   command on `holland-ho-05` (MO) and `coahoma-ch-03` (MS) as well; those test images are not committed.
@@ -48,16 +54,24 @@ except the one-line `eda/INDEX.md` entry and the short assignment section in the
   now the strongest event of each type is shaded, matching the captions.
 - The partial 2023-05-03 scene (71% valid) supplied the start of the green-up caption; partial scenes
   are now plotted hollow but excluded from event detection.
-- Captions say when a season has fewer than 5 scenes (seen on Holland 2022: 3 scenes).
+- Captions say when a season has fewer than 5 usable scenes (Holland 2022 had 3; Wrightland 2024 has 4
+  after partial scenes are excluded) and note excluded partial scenes. A caption with a green-up but no
+  drop is still generated, and fallow years say "NDVI peaked" instead of "canopy peaked".
+- The skill picked the last CDL table alphabetically; now it picks the table whose years end latest.
 - Committed events JSON held absolute local paths; they are now relative.
 
 ## Results
 
-| Year | CDL crop | Purity | Sentinel scenes | Rain | GDD | Days ≥ 35 °C |
+| Year | CDL crop | Purity | Sentinel scenes (partial) | Rain | GDD | Days ≥ 35 °C |
 |---|---|---|---|---|---|---|
-| 2021 | Corn | 96.35% | 7 | 741 mm | 2646 °C-day | 12 |
-| 2022 | Soybeans | 96.50% | 7 | 670 mm | 2698 °C-day | 33 |
-| 2023 | Soybeans | 96.79% | 7 | 606 mm | 2739 °C-day | 33 |
+| 2021 | Corn | 96.35% | 7 (0) | 741 mm | 2646 °C-day | 12 |
+| 2022 | Soybeans | 96.50% | 7 (0) | 670 mm | 2698 °C-day | 33 |
+| 2023 | Soybeans | 96.79% | 7 (1) | 606 mm | 2739 °C-day | 33 |
+| 2024 | Soybeans | 98.98% | 7 (3) | 720 mm | 2807 °C-day | 35 |
+| 2025 | Fallow/Idle Cropland | 98.10% | 7 (1) | 993 mm | 2827 °C-day | 33 |
+
+2025 is a fallow year, so its NDVI stays at or below 0.17. Purity is the share of the field's pixel
+centres in the majority class, as computed by the pipeline's CDL step.
 
 ## Validation
 

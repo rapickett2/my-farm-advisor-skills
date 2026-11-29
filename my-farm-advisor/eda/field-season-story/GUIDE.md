@@ -47,7 +47,7 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 PY="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python"
 
 "$PY" my-farm-advisor/eda/field-season-story/src/run_field_season.py \
-  --field wrightland-brothers:wrightland:wrightland-lc-03 --years 2021-2023
+  --field wrightland-brothers:wrightland:wrightland-lc-03 --years 2021-2025
 
 "$PY" my-farm-advisor/eda/field-season-story/src/smoke_field_season.py
 ```
@@ -79,8 +79,32 @@ events the captions cite.
 
 The crop is the majority class for the field-year in the pipeline's CDL composition table, with its
 share of the field (`pct`) and the runner-up recorded in the events JSON. If the table has no rows
-for a requested year the run stops with a clear message; the skill never guesses a crop. The
-pipeline's CDL table currently covers 2019–2023, so those are the years that can be built.
+for a requested year the run stops with a clear message; the skill never guesses a crop. When a farm
+has several composition tables it uses the one whose years end latest.
+
+### CDL years beyond 2023
+
+The pipeline's CDL step (`ingest/download_cdl.py`) builds 2019–2023 by default
+(`DEFAULT_CDL_LATEST_YEAR = 2023`), and in farm mode it ignores `--cdl-years` and `--cdl-latest-year`.
+The shared state rasters for 2024–2025 can already be present (the shared-data initialization
+defaults to 2025), so the same step can be rerun with only its year window changed. This writes the
+`<farm>_cdl_2021_2025_full_composition.csv` table that `lib/paths.py` already prefers, and it
+re-derives the 2021–2023 year tables byte-for-byte:
+
+```bash
+cd "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/ingest"
+DATA_PIPELINE_DATA_ROOT=... AG_GROWER_SLUG=<grower> AG_FARM_SLUG=<farm> "$PY" - <<'PYEOF'
+import sys
+sys.argv = ["download_cdl.py"]
+sys.path.insert(0, ".")
+import download_cdl
+download_cdl._target_cdl_years = lambda *a, **k: [2025, 2024, 2023, 2022, 2021]
+download_cdl.main()
+PYEOF
+```
+
+It also rewrites `<farm>_crop_rotation.csv` for the new window, so back up the farm's `derived/tables/`
+first if other outputs depend on the old rotation history.
 
 ## Known limits
 
@@ -88,4 +112,8 @@ pipeline's CDL table currently covers 2019–2023, so those are the years that c
   interpolated, and gaps over 35 days are listed in the JSON.
 - NASA POWER is gridded (about 0.5°), not a field station, so rain and extremes are regional.
 - Field-mean NDVI hides within-field variation; the p10–p90 band shows its spread.
+- Partial scenes (under 90% of the fullest scene's valid pixels, usually cloud) are plotted hollow and
+  excluded from events, which can leave few usable scenes; the NDVI caption then says so.
+- A fallow or non-crop year (a CDL class such as Fallow/Idle Cropland) is built like any other; its
+  flat NDVI is the finding, not a failure.
 - Events describe what the data show on those dates. They do not prove cause.

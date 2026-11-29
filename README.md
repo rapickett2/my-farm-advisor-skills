@@ -540,7 +540,8 @@ and generated captions. Branch `assignment-3`; change log in
 [`ASSIGNMENT-3-CHANGES.md`](ASSIGNMENT-3-CHANGES.md).
 
 **Selected field-year:** field `wrightland-lc-03` (Lee Co., AR; my own approved boundary).
-Prototype year **2021, CDL crop Corn** (96.4% of the field); then 2022 (Soybeans) and 2023 (Soybeans).
+Prototype year **2021, CDL crop Corn** (96.4% of the field); then 2022 (Soybeans), 2023 (Soybeans),
+2024 (Soybeans) and 2025 (Fallow/Idle Cropland), all five years of weather and Sentinel data.
 Chosen because it has the cleanest coverage: 7 Sentinel scenes in season and 365 weather days every
 year, while other fields had as few as 3 scenes.
 
@@ -548,7 +549,7 @@ year, while other fields had as few as 3 scenes.
 
 | Item | Detail |
 | --- | --- |
-| Inputs (all under `$DATA_PIPELINE_DATA_ROOT/data-pipeline/growers/wrightland-brothers/farms/wrightland/`) | `fields/wrightland-lc-03/satellite/sentinel/manifest.json` and `<year>/sentinel_<date>/sentinel_<date>_ndvi.tif` (Sentinel-2 NDVI); `fields/wrightland-lc-03/weather/daily_weather.csv`; `derived/tables/wrightland_cdl_2019_2023_full_composition.csv` (CDL crop-year) |
+| Inputs (all under `$DATA_PIPELINE_DATA_ROOT/data-pipeline/growers/wrightland-brothers/farms/wrightland/`) | `fields/wrightland-lc-03/satellite/sentinel/manifest.json` and `<year>/sentinel_<date>/sentinel_<date>_ndvi.tif` (Sentinel-2 NDVI); `fields/wrightland-lc-03/weather/daily_weather.csv`; `derived/tables/wrightland_cdl_2021_2025_full_composition.csv` (CDL crop-year; the skill uses the table with the latest end year) |
 | Weather columns used | `T2M_MAX`, `T2M_MIN`, `PRECTOTCORR` (also in the file, unused: `T2M`, `ALLSKY_SFC_SW_DWN`, `RH2M`, `WS10M`) |
 | Weather metrics | daily and 7-day rain, cumulative rain, heaviest day, dry days; Tmax/Tmin, days ≥ 35 °C, frost days; daily and cumulative GDD (base 10 °C, Tmax capped at 30 °C), half-season date |
 | Events detected | heavy rain (≥ 25.4 mm), dry spell (≥ 14 days < 2.5 mm), heat wave (≥ 3 days ≥ 35 °C), frost, NDVI peak, largest NDVI drop, fastest green-up, scene gaps (> 35 days) |
@@ -560,7 +561,7 @@ year, while other fields had as few as 3 scenes.
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 PY="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python"
 "$PY" my-farm-advisor/eda/field-season-story/src/run_field_season.py \
-  --field wrightland-brothers:wrightland:wrightland-lc-03 --years 2021-2023
+  --field wrightland-brothers:wrightland:wrightland-lc-03 --years 2021-2025
 "$PY" my-farm-advisor/eda/field-season-story/src/smoke_field_season.py
 ```
 
@@ -570,10 +571,16 @@ Any other pipeline field works with the same command (`--field <grower>:<farm>:<
 - Sentinel arrives about monthly (7 scenes in the Apr 1–Oct 31 window), so NDVI is a coarse curve.
   Gaps over 35 days are drawn dotted and never interpolated. Scenes from March and November fall
   outside the season window.
-- The 2023-05-03 scene has only 71% valid pixels. It is plotted as a hollow marker and excluded from
-  event detection.
-- The pipeline's CDL table covers 2019–2023, so 2024–2025 are not built. The skill stops with a clear
-  message instead of guessing a crop.
+- Scenes with under 90% of the field's valid pixels (2023-05-03 at 71%; three in 2024, e.g. 27% on
+  2024-09-09; one in 2025) are plotted as hollow markers and excluded from event detection. 2024 is left
+  with 4 usable scenes, and its caption says timing is approximate.
+- The pipeline's own CDL step builds 2019–2023 by default (`DEFAULT_CDL_LATEST_YEAR = 2023` in
+  `ingest/download_cdl.py`; `--cdl-years` is ignored in farm mode). For 2024–2025 I reran that same
+  step for the Wrightland farm with only the year window set to 2021–2025, using the 2024–25 state
+  rasters already in the shared data. It added three tables and changed no existing one. See the skill
+  GUIDE for the exact command. The skill stops with a clear message for any year the table lacks.
+- 2025 is Fallow/Idle Cropland (98.1% of the field), so its flat NDVI (≤ 0.17) is a fallow year, not a
+  crop story.
 - NASA POWER is gridded (about 0.5°), not a field station, so rain and heat are regional estimates.
 - Events describe what the data show on those dates; they do not prove a cause.
 
