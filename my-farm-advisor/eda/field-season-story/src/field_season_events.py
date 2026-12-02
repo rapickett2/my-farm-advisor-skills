@@ -18,7 +18,6 @@ from field_season_metrics import (
     HOT_DAY_C,
     NDVI_DROP,
     runs,
-    summarize,
 )
 
 from field_season_data import SCENE_GAP_DAYS
@@ -332,7 +331,7 @@ def build_captions(
     if frost:
         days = int(frost["days"])
         captions.append(
-            f"03 Frost: {days} day{'s' if days != 1 else ''} ≤ 0 °C "
+            f"03 Frost: {days} day{'s' if days != 1 else ''} ≤ {FROST_C:g} °C "
             f"({pd.Timestamp(frost['start']):%b %d}, min {frost['magnitude']:.1f} °C)."
         )
 
@@ -343,6 +342,3 @@ def detect_events(season: pd.DataFrame, scenes: pd.DataFrame) -> list[dict[str, 
     events = detect_weather_events(season) + detect_ndvi_events(scenes)
     return mark_highlights(events)
 
-
-def event_summary(season: pd.DataFrame) -> dict[str, float]:
-    return summarize(season)

@@ -542,8 +542,8 @@ and generated captions. Branch `assignment-3`; change log in
 **Selected field-year:** field `wrightland-lc-03` (Lee Co., AR; my own approved boundary).
 Prototype year **2021, CDL crop Corn** (96.4% of the field); then 2022 (Soybeans), 2023 (Soybeans),
 2024 (Soybeans) and 2025 (Fallow/Idle Cropland), all five years of weather and Sentinel data.
-Chosen because it has the cleanest coverage: 7 Sentinel scenes in season and 365 weather days every
-year, while other fields had as few as 3 scenes.
+Chosen because it has the cleanest coverage: 7 Sentinel scenes in season and a complete daily weather
+record every year (214 of 214 season days), while other fields had as few as 3 scenes.
 
 ![wrightland-lc-03 2021 dashboard](my-farm-advisor/eda/field-season-story/dashboards/wrightland-lc-03_2021_dashboard.png)
 

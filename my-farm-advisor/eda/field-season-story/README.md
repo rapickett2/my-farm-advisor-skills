@@ -32,5 +32,5 @@ Field `wrightland-lc-03` (Lee Co., AR; grower-drawn boundary):
 
 ## Scope
 
-Static Python output only (matplotlib, geopandas, rasterio). One field and one season per image, not a
+Static Python output only (matplotlib, pandas, numpy, rasterio). One field and one season per image, not a
 cross-field report; for that see [`../field-eda/`](../field-eda/). No interactive maps or soil.

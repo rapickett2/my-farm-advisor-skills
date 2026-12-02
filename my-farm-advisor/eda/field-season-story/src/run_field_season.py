@@ -159,6 +159,7 @@ def build_year(
             "weather": "weather/daily_weather.csv (NASA POWER)",
             "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)",
         },
+        "thresholds": metrics.thresholds(),
         "metrics": summary,
         "scenes": scene_rows,
         "scene_cadence": cadence,

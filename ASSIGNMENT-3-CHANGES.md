@@ -60,6 +60,20 @@ except the one-line `eda/INDEX.md` entry and the short assignment section in the
 - The skill picked the last CDL table alphabetically; now it picks the table whose years end latest.
 - Committed events JSON held absolute local paths; they are now relative.
 
+## Review pass (code and instructions)
+
+After the build I reviewed the skill and fixed what the review found:
+
+- **Thresholds were hard-coded in the dashboard** (25.4 mm, 35 °C, 0 °C, GDD base and cap), although the
+  docs say they live in one place. The plot lines, legend, callouts and captions now read the constants in
+  `field_season_metrics.py`. Verified: with the defaults all five PNGs are byte-identical to before; with
+  the heat threshold set to 32 °C and heavy rain to 20 mm, the lines, labels, counts and captions all moved.
+- The JSON key `hot_days_35c` became `hot_days`, and each events JSON now records its `thresholds`.
+- Removed three unused functions (`event_summary`, `rolling_window`, `nan_safe`) and a duplicate helper.
+- Docs: added Prerequisites, "run from the repository root", how to list available fields, and a note
+  that the smoke test needs runtime data; fixed the dependency list (geopandas is no longer used), a
+  placeholder in the CDL command, and a wrong "365 weather days every year" (2024 has 366).
+
 ## Results
 
 | Year | CDL crop | Purity | Sentinel scenes (partial) | Rain | GDD | Days ≥ 35 °C |

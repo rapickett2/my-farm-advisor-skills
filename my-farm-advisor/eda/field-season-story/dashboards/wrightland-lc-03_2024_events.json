@@ -24,6 +24,18 @@
     "weather": "weather/daily_weather.csv (NASA POWER)",
     "crop": "derived/tables/<farm>_cdl_*_full_composition.csv (USDA CDL)"
   },
+  "thresholds": {
+    "gdd_base_c": 10.0,
+    "gdd_cap_c": 30.0,
+    "heavy_rain_mm": 25.4,
+    "dry_spell_days": 14,
+    "dry_spell_mm": 2.5,
+    "hot_day_c": 35.0,
+    "heat_wave_days": 3,
+    "frost_c": 0.0,
+    "ndvi_change": 0.15,
+    "rolling_days": 7
+  },
   "metrics": {
     "days": 214,
     "season_start": "2024-04-01",
@@ -33,7 +45,7 @@
     "precip_max_day": "2024-09-12",
     "wet_days": 56,
     "dry_days": 158,
-    "hot_days_35c": 35,
+    "hot_days": 35,
     "frost_days": 0,
     "tmax_mean_c": 29.687151158878507,
     "tmax_max_c": 39.97998,

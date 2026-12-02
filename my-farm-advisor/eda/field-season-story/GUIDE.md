@@ -40,11 +40,24 @@ The skill is location-agnostic: a field is just `<grower>:<farm>:<field>`, every
 pipeline output, and nothing reads the boundary file or depends on how it was drawn. The same
 command works for any field the pipeline has processed.
 
+## Prerequisites
+
+- A completed data-pipeline run for the field, with, under `fields/<field>/`: `weather/daily_weather.csv`
+  and `satellite/sentinel/manifest.json` plus its `*_ndvi.tif` scenes; and, under the farm,
+  `derived/tables/<farm>_cdl_<years>_full_composition.csv`. See `../../data-pipeline/README.md`.
+- The runtime venv Python (`pandas`, `numpy`, `rasterio`, `matplotlib`).
+- `DATA_PIPELINE_DATA_ROOT` exported as an absolute path.
+
 ## Quick start
+
+Run from the repository root.
 
 ```bash
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 PY="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python"
+
+# list the fields you can use: <grower>/farms/<farm>/fields/<field>
+ls -d "${DATA_PIPELINE_DATA_ROOT}"/data-pipeline/growers/*/farms/*/fields/*
 
 "$PY" my-farm-advisor/eda/field-season-story/src/run_field_season.py \
   --field wrightland-brothers:wrightland:wrightland-lc-03 --years 2021-2025
@@ -52,13 +65,18 @@ PY="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python"
 "$PY" my-farm-advisor/eda/field-season-story/src/smoke_field_season.py
 ```
 
+The smoke test builds one field-year into a temp folder, so it needs the same runtime data (default
+field `wrightland-lc-03`, year 2021; override with `--field` and `--year`).
+
 `--season MM-DD:MM-DD` changes the window (default `04-01:10-31`). `--out` changes the dashboard
 folder (default `dashboards/` beside `src/`). Aligned daily CSVs go to
 `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-story/<field>/`.
 
 ## Metrics and event rules
 
-All thresholds sit at the top of `src/field_season_metrics.py` and `src/field_season_data.py`.
+All thresholds sit at the top of `src/field_season_metrics.py` and `src/field_season_data.py`. Change one
+there and the events, plot lines, labels and captions all follow. Each events JSON records the values
+used under `thresholds`. The 7-day rain mean is written to the aligned daily CSV but not plotted.
 
 | Metric / event | Rule |
 |---|---|
@@ -93,7 +111,7 @@ re-derives the 2021–2023 year tables byte-for-byte:
 
 ```bash
 cd "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/ingest"
-DATA_PIPELINE_DATA_ROOT=... AG_GROWER_SLUG=<grower> AG_FARM_SLUG=<farm> "$PY" - <<'PYEOF'
+AG_GROWER_SLUG=<grower> AG_FARM_SLUG=<farm> "$PY" - <<'PYEOF'
 import sys
 sys.argv = ["download_cdl.py"]
 sys.path.insert(0, ".")

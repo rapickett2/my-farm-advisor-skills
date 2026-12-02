@@ -21,6 +21,13 @@ import pandas as pd  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
 from field_season_data import SCENE_GAP_DAYS  # noqa: E402
+from field_season_metrics import (  # noqa: E402
+    FROST_C,
+    GDD_BASE_C,
+    GDD_CAP_C,
+    HEAVY_RAIN_MM,
+    HOT_DAY_C,
+)
 
 NDVI_COLOR = "#267000"
 RAIN_COLOR = "#0072B2"
@@ -212,7 +219,7 @@ def render_dashboard(
 
     # 02 Precipitation ------------------------------------------------------
     ax = axes[1]
-    heavy = season["precip_mm"] >= 25.4
+    heavy = season["precip_mm"] >= HEAVY_RAIN_MM
     ax.bar(dates, season["precip_mm"], width=1.0, color=RAIN_COLOR, alpha=0.75, lw=0)
     if heavy.any():
         ax.bar(
@@ -235,7 +242,7 @@ def render_dashboard(
     ax.legend(
         handles=[
             Patch(facecolor=RAIN_COLOR, alpha=0.75, label="daily rain"),
-            Patch(facecolor=RAIN_COLOR, edgecolor="#7F2704", label="≥ 25.4 mm"),
+            Patch(facecolor=RAIN_COLOR, edgecolor="#7F2704", label=f"≥ {HEAVY_RAIN_MM:g} mm"),
             plt.Line2D([], [], color=RAIN_CUM_COLOR, lw=1.5, label="cumulative"),
         ],
         loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=3,
@@ -253,17 +260,20 @@ def render_dashboard(
     )
     ax.plot(dates, season["tmax_c"], color=TMAX_COLOR, lw=1.1, label="Tmax")
     ax.plot(dates, season["tmin_c"], color=TMIN_COLOR, lw=1.1, label="Tmin")
-    ax.axhline(35.0, color=TMAX_COLOR, ls="--", lw=0.9, alpha=0.8)
-    ax.axhline(0.0, color=TMIN_COLOR, ls="--", lw=0.9, alpha=0.8)
+    ax.axhline(HOT_DAY_C, color=TMAX_COLOR, ls="--", lw=0.9, alpha=0.8)
+    ax.axhline(FROST_C, color=TMIN_COLOR, ls="--", lw=0.9, alpha=0.8)
     ax.text(
-        0.995, 35.0, "35 °C", transform=ax.get_yaxis_transform(),
+        0.995, HOT_DAY_C, f"{HOT_DAY_C:g} °C", transform=ax.get_yaxis_transform(),
         va="bottom", ha="right", fontsize=7, color=TMAX_COLOR,
     )
     ax.text(
-        0.995, 0.0, "0 °C", transform=ax.get_yaxis_transform(),
+        0.995, FROST_C, f"{FROST_C:g} °C", transform=ax.get_yaxis_transform(),
         va="bottom", ha="right", fontsize=7, color=TMIN_COLOR,
     )
-    ax.set_ylim(min(-4.0, float(season["tmin_c"].min()) - 2), 42.0)
+    ax.set_ylim(
+        min(FROST_C - 4.0, float(season["tmin_c"].min()) - 2),
+        max(HOT_DAY_C + 7.0, float(season["tmax_c"].max()) + 1.0),
+    )
     ax.set_ylabel("temperature (°C)")
     heat = [e for e in events if e["kind"] == "heat_wave"]
     if heat:
@@ -273,12 +283,12 @@ def render_dashboard(
         ) / 2
         _annotate(
             ax, mid, float(season["tmax_c"].max()),
-            f"{event['days']} d ≥ 35 °C", TMAX_COLOR, offset=(0, 12),
+            f"{event['days']} d ≥ {HOT_DAY_C:g} °C", TMAX_COLOR, offset=(0, 12),
         )
     ax.legend(loc="upper left", fontsize=7, ncol=2, framealpha=0.9)
     _panel_title(
         ax, "03", "Temperature and extremes",
-        f"{summary.get('hot_days_35c', 0)} days ≥ 35 °C",
+        f"{summary.get('hot_days', 0)} days ≥ {HOT_DAY_C:g} °C",
     )
 
     # 04 Cumulative GDD -----------------------------------------------------
@@ -304,7 +314,7 @@ def render_dashboard(
     )
     _panel_title(
         ax, "04", "Cumulative GDD",
-        "base 10 °C, Tmax capped at 30 °C",
+        f"base {GDD_BASE_C:g} °C, Tmax capped at {GDD_CAP_C:g} °C",
     )
     ax.set_xlabel(f"{year} growing season")
 

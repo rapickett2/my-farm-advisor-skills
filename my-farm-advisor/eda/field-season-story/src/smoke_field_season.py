@@ -60,10 +60,11 @@ def main() -> int:
         check(not payload["outputs"]["dashboard_png"].startswith("/"), "no absolute paths in the events JSON")
         check(payload["scene_cadence"]["scene_count"] >= 3, "at least 3 Sentinel scenes in season")
         check(payload["season"]["days"] >= 150, f"season has {payload['season']['days']} weather days")
-        for key in ("precip_total_mm", "hot_days_35c", "gdd_total_c", "tmax_max_c"):
+        for key in ("precip_total_mm", "hot_days", "gdd_total_c", "tmax_max_c"):
             check(payload["metrics"].get(key) is not None, f"metric present: {key}")
         check(payload["metrics"]["gdd_total_c"] > 0, "cumulative GDD is positive")
         check(3 <= len(payload["captions"]) <= 5, f"{len(payload['captions'])} captions (3-5 expected)")
+        check(payload["thresholds"]["hot_day_c"] > 0, "thresholds recorded in the events JSON")
         panels = {event["panel"] for event in payload["events"]}
         check({"01", "02"} <= panels, f"events cover NDVI and rain panels: {sorted(panels)}")
     print("Smoke test OK")
