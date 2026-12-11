@@ -9,6 +9,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -23,7 +24,9 @@ import numpy as np
 import pandas as pd
 import rasterio
 import requests
+from rasterio.features import geometry_mask
 from rasterio.transform import from_bounds
+from rasterio.warp import transform_geom
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_SCRIPTS_DIR))
@@ -91,7 +94,11 @@ from dem_terrain.arkansas_agio import ArkansasAGIOAdapter  # pyright: ignore[rep
 
 CONTROLLED_FAILURE = 2
 DEFAULT_CONTEXT_METERS = 20.0
-MAX_REAL_CLIPPED_NODATA_RATIO = 0.75
+# A field clip is the field plus a 20 m context buffer, so a real DEM should
+# leave almost no nodata inside it. 0.75 previously let a single quarter-quad
+# tile pass with 72% of the field missing; fields on a quad seam must mosaic
+# the neighbouring tile instead (see _mosaic_tile_family).
+MAX_REAL_CLIPPED_NODATA_RATIO = 0.02
 SYNTHETIC_FIXTURE_WARNING = (
     "SYNTHETIC DEM FIXTURE ONLY - not real grower DEM evidence and not valid for agronomic decisions"
 )
@@ -151,6 +158,12 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=None,
         help="Process at most N inventory fields, useful for smoke tests",
+    )
+    parser.add_argument(
+        "--field-slug",
+        action="append",
+        default=None,
+        help="Process only these field slugs (repeatable), for targeted re-runs",
     )
     parser.add_argument(
         "--force",
@@ -253,6 +266,13 @@ def main() -> int:
         _print_controlled_error(exc)
         return CONTROLLED_FAILURE
 
+    if args.field_slug:
+        wanted = set(args.field_slug)
+        fields = [field for field in fields if field["field_slug"] in wanted]
+        if not fields:
+            print(f"No inventory field matched --field-slug {sorted(wanted)}", file=sys.stderr)
+            return CONTROLLED_FAILURE
+
     failures = 0
     completed_or_skipped = 0
     for field in fields:
@@ -315,6 +335,7 @@ def _process_field(field: dict[str, Any], args: argparse.Namespace) -> dict[str,
             outputs["manifest"],
             outputs,
             allow_synthetic=bool(args.offline_fixtures and args.allow_synthetic_fixtures),
+            field_geometry=geometry,
         )
         and not args.force
         and not args.dry_run
@@ -334,6 +355,7 @@ def _process_field(field: dict[str, Any], args: argparse.Namespace) -> dict[str,
         allow_live_downloads=args.allow_live_downloads,
         offline_fixtures=args.offline_fixtures,
         dry_run=args.dry_run,
+        field_slug=field_slug,
     )
     analysis = prepare_analysis_geometry(geometry, field_crs="EPSG:4326", buffer_meters=args.context_meters)
 
@@ -428,6 +450,39 @@ def _load_field_plan(
     return planned
 
 
+def _prefer_cached_project_family(
+    selection: SourceSelection,
+    candidates: list[SourceCandidate],
+    *,
+    aoi: SourceAOI,
+    field_slug: str | None,
+) -> SourceSelection:
+    """Prefer a project family whose tiles are already cached for this field.
+
+    Several 3DEP lidar projects can intersect one field (state line, adjacent
+    county flights). When a whole family is already on disk, using it avoids
+    pulling hundreds of MB of an equally valid neighbouring project again.
+    """
+    if not field_slug:
+        return selection
+    pool = tuple(candidates)
+    cached = [
+        candidate
+        for candidate in pool
+        if candidate.coverage_score > 0.0
+        and _cached_source_paths_for(
+            _mosaic_tile_family(pool, candidate),
+            shared_dem_cache_path(candidate.adapter_id) / field_slug,
+        )
+    ]
+    if not cached or any(candidate.source_urls == selection.selected.source_urls for candidate in cached):
+        return selection
+    try:
+        return select_best_candidate(tuple(cached), aoi=aoi, policy=SourceRankingPolicy())
+    except Exception:
+        return selection
+
+
 def _select_source(
     aoi: SourceAOI,
     *,
@@ -435,6 +490,7 @@ def _select_source(
     allow_live_downloads: bool,
     offline_fixtures: bool,
     dry_run: bool,
+    field_slug: str | None = None,
 ) -> SourceSelection:
     if offline_fixtures:
         fixture = SourceCandidate(
@@ -495,7 +551,8 @@ def _select_source(
             details={"source_policy": source_policy, "bbox_wgs84": aoi.bbox_wgs84},
         )
     try:
-        return select_best_candidate(candidates, aoi=aoi, policy=SourceRankingPolicy())
+        chosen = select_best_candidate(candidates, aoi=aoi, policy=SourceRankingPolicy())
+        return _prefer_cached_project_family(chosen, candidates, aoi=aoi, field_slug=field_slug)
     except Exception as exc:
         if dry_run:
             return _dry_run_source_selection(
@@ -574,6 +631,53 @@ def _adapters_for_policy(source_policy: str, *, allow_live_downloads: bool) -> t
     return tuple(adapter for adapter in adapters if getattr(adapter, "adapter_id", "") in allowed_by_policy)
 
 
+_TILE_TOKEN = re.compile(r"\b\d{2}\s+x\d{2}y\d{3}\b")
+
+
+def _tile_family_key(candidate: SourceCandidate) -> tuple[str, str, float | None]:
+    """Identify sibling tiles of one DEM project.
+
+    3DEP publishes quarter-quad tiles named like ``USGS_1M_16_x24y399_...``.
+    Siblings share everything except that tile token, so a field straddling a
+    quad seam needs both tiles mosaicked or the clip keeps a nodata strip.
+    """
+    family = _TILE_TOKEN.sub("<tile>", candidate.source_name)
+    # Drop the trailing product id, which is per tile, not per project.
+    family = re.sub(r"\s*\[[^\]]*\]\s*$", "", family).strip()
+    return (candidate.adapter_id, family, candidate.resolution_m)
+
+
+def _mosaic_tile_family(
+    candidates: Iterable[SourceCandidate], selected: SourceCandidate
+) -> tuple[SourceCandidate, ...]:
+    """Return every tile of the selected project that intersects the field."""
+    if selected.adapter_id != ADAPTER_USGS_TNM:
+        return (selected,)
+    key = _tile_family_key(selected)
+    tiles: list[SourceCandidate] = []
+    seen: set[tuple[str, ...]] = set()
+    for candidate in candidates:
+        if candidate.coverage_score <= 0.0 or _tile_family_key(candidate) != key:
+            continue
+        marker = tuple(candidate.source_urls)
+        if marker in seen:
+            continue
+        seen.add(marker)
+        tiles.append(candidate)
+    return tuple(tiles)
+
+
+def _cached_source_paths_for(candidates: Iterable[SourceCandidate], cache_dir: Path) -> list[Path]:
+    """Return cached paths only when every tile of the mosaic is present."""
+    paths: list[Path] = []
+    for candidate in candidates:
+        found = _cached_source_paths(candidate, cache_dir)
+        if not found:
+            return []
+        paths.extend(found)
+    return paths
+
+
 def _prepare_source_rasters(
     *,
     selection: SourceSelection,
@@ -592,7 +696,9 @@ def _prepare_source_rasters(
     if args.offline_fixtures:
         return [_write_offline_fixture_dem(cache_dir / "offline_fixture_dem.tif", geometry)]
 
-    cached = _cached_source_paths(selected, cache_dir)
+    tiles = _mosaic_tile_family((selected, *selection.ranked_candidates), selected)
+
+    cached = _cached_source_paths_for(tiles, cache_dir)
     if cached:
         return cached
 
@@ -609,7 +715,7 @@ def _prepare_source_rasters(
 
     if selected.adapter_id == ADAPTER_USGS_TNM:
         adapter = USGSTNMAdapter(network_enabled=True)
-        return [adapter.download(selected, cache_dir)]
+        return [adapter.download(tile, cache_dir) for tile in tiles]
 
     if selected.adapter_id == ADAPTER_ARKANSAS_AGIO:
         return ArkansasAGIOAdapter(network_enabled=True).download_all(selected, cache_dir)
@@ -745,7 +851,7 @@ def _prepare_valid_dem_trial(
     args: argparse.Namespace,
 ) -> dict[str, Any]:
     attempts: list[dict[str, Any]] = []
-    for candidate in _candidate_retry_order(selection):
+    for candidate in _candidate_retry_order(selection, field_slug=field["field_slug"]):
         candidate_selection = _selection_for_candidate(selection, candidate)
         attempt_base = _candidate_attempt_base(candidate)
         _cleanup_dem_outputs(outputs)
@@ -769,6 +875,7 @@ def _prepare_valid_dem_trial(
             coverage = _validate_clipped_dem_coverage(
                 outputs["dem_clipped"],
                 max_nodata_ratio=None if args.offline_fixtures else MAX_REAL_CLIPPED_NODATA_RATIO,
+                field_geometry=geometry,
             )
         except ControlledFieldError as exc:
             attempts.append({**attempt_base, "status": "failed", "reason": exc.reason, "message": str(exc), "details": exc.details})
@@ -820,7 +927,9 @@ def _prepare_valid_dem_trial(
     )
 
 
-def _candidate_retry_order(selection: SourceSelection) -> tuple[SourceCandidate, ...]:
+def _candidate_retry_order(
+    selection: SourceSelection, *, field_slug: str | None = None
+) -> tuple[SourceCandidate, ...]:
     ordered: list[SourceCandidate] = []
     seen: set[tuple[str, str | None, tuple[str, ...]]] = set()
     for candidate in (selection.selected, *selection.ranked_candidates):
@@ -831,6 +940,17 @@ def _candidate_retry_order(selection: SourceSelection) -> tuple[SourceCandidate,
             continue
         seen.add(key)
         ordered.append(candidate)
+    if field_slug:
+        pool = tuple(ordered)
+
+        def _already_cached(candidate: SourceCandidate) -> bool:
+            tiles = _mosaic_tile_family(pool, candidate)
+            cache_dir = shared_dem_cache_path(candidate.adapter_id) / field_slug
+            return bool(_cached_source_paths_for(tiles, cache_dir))
+
+        # Stable sort: within the existing rank order, try the project family
+        # whose tiles are already on disk before pulling hundreds of MB again.
+        ordered.sort(key=lambda candidate: 0 if _already_cached(candidate) else 1)
     return tuple(ordered)
 
 
@@ -860,19 +980,27 @@ def _candidate_has_non_evidence_urls(candidate: SourceCandidate) -> bool:
     return any(str(url).startswith(blocked_prefixes) for url in candidate.source_urls)
 
 
-def _validate_clipped_dem_coverage(path: Path, *, max_nodata_ratio: float | None) -> dict[str, Any]:
-    coverage = _inspect_clipped_dem(path)
+def _validate_clipped_dem_coverage(
+    path: Path,
+    *,
+    max_nodata_ratio: float | None,
+    field_geometry: Any = None,
+    field_crs: str = "EPSG:4326",
+) -> dict[str, Any]:
+    coverage = _inspect_clipped_dem(path, field_geometry=field_geometry, field_crs=field_crs)
+    measured = coverage.get("nodata_ratio_in_field", coverage["nodata_ratio"])
+    coverage["nodata_ratio_measured"] = measured
     if coverage["valid_pixel_count"] <= 0:
         raise ControlledFieldError(
             "invalid_clipped_dem_coverage",
             "Clipped DEM has no valid elevation pixels inside the field buffer.",
             details={"dem_clipped": str(path), "coverage": coverage},
         )
-    if max_nodata_ratio is not None and coverage["nodata_ratio"] > max_nodata_ratio:
+    if max_nodata_ratio is not None and measured > max_nodata_ratio:
         raise ControlledFieldError(
-            "invalid_clipped_dem_coverage",
+            "clipped_dem_coverage_too_low",
             (
-                f"Clipped DEM nodata ratio {coverage['nodata_ratio']:.4f} exceeds "
+                f"Clipped DEM nodata ratio {measured:.4f} inside the field exceeds "
                 f"the real DEM threshold {max_nodata_ratio:.4f}."
             ),
             details={"dem_clipped": str(path), "coverage": coverage, "max_nodata_ratio": max_nodata_ratio},
@@ -880,7 +1008,19 @@ def _validate_clipped_dem_coverage(path: Path, *, max_nodata_ratio: float | None
     return coverage
 
 
-def _inspect_clipped_dem(path: Path) -> dict[str, Any]:
+def _inspect_clipped_dem(
+    path: Path,
+    *,
+    field_geometry: Any = None,
+    field_crs: str = "EPSG:4326",
+) -> dict[str, Any]:
+    """Measure DEM coverage, optionally restricted to the field polygon.
+
+    The clip is the field plus a context buffer, so overall nodata also counts
+    the corners outside an irregular boundary. Gaps that matter for terrain
+    derivatives are the ones *inside* the field, so callers that know the
+    geometry get ``nodata_ratio_in_field`` and should threshold on that.
+    """
     with rasterio.open(path) as dataset:
         band = dataset.read(1, masked=True)
         total = int(band.size)
@@ -889,7 +1029,7 @@ def _inspect_clipped_dem(path: Path) -> dict[str, Any]:
         values = np.asarray(band.compressed(), dtype="float64")
         finite_values = values[np.isfinite(values)]
         valid_count = int(finite_values.size)
-        return {
+        coverage = {
             "path": str(path),
             "total_pixel_count": total,
             "masked_pixel_count": masked_count,
@@ -900,6 +1040,26 @@ def _inspect_clipped_dem(path: Path) -> dict[str, Any]:
             "crs": dataset.crs.to_string() if dataset.crs else None,
             "bounds": [float(dataset.bounds.left), float(dataset.bounds.bottom), float(dataset.bounds.right), float(dataset.bounds.top)],
         }
+        if field_geometry is not None and dataset.crs is not None:
+            projected = transform_geom(field_crs, dataset.crs, field_geometry)
+            inside = ~geometry_mask(
+                [projected],
+                out_shape=(dataset.height, dataset.width),
+                transform=dataset.transform,
+                all_touched=False,
+            )
+            array = dataset.read(1)
+            valid = np.isfinite(array)
+            if dataset.nodata is not None:
+                valid &= array != dataset.nodata
+            inside_total = int(inside.sum())
+            inside_valid = int((valid & inside).sum())
+            coverage["in_field_pixel_count"] = inside_total
+            coverage["in_field_valid_pixel_count"] = inside_valid
+            coverage["nodata_ratio_in_field"] = (
+                1.0 if inside_total == 0 else 1.0 - inside_valid / inside_total
+            )
+        return coverage
 
 
 def _cleanup_dem_outputs(outputs: dict[str, Path]) -> None:
@@ -1057,6 +1217,7 @@ def _manifest_reusable(
     outputs: dict[str, Path],
     *,
     allow_synthetic: bool = False,
+    field_geometry: Any = None,
 ) -> bool:
     if not manifest_path.exists():
         return False
@@ -1073,6 +1234,7 @@ def _manifest_reusable(
             _validate_clipped_dem_coverage(
                 outputs["dem_clipped"],
                 max_nodata_ratio=MAX_REAL_CLIPPED_NODATA_RATIO,
+                field_geometry=field_geometry,
             )
         except Exception:
             return False
@@ -1191,6 +1353,8 @@ def _build_success_manifest(
         "source_vertical_datum": "unknown",
         "source_urls": list(selected.source_urls),
         "source_paths": [str(path) for path in source_paths],
+        "mosaic_tile_count": len(source_paths),
+        "mosaic_tile_names": [Path(path).name for path in source_paths],
         "license": selected.license,
         "citation": selected.citation,
         "acquisition_date": selected.acquisition_date,
@@ -1361,6 +1525,8 @@ def _write_source_reference(path: Path, selection: SourceSelection, *, source_pa
         "selected_source": selection.selected.to_dict(),
         "candidate_sources": [candidate.to_dict() for candidate in selection.ranked_candidates],
         "source_paths": [str(path) for path in source_paths],
+        "mosaic_tile_count": len(source_paths),
+        "mosaic_tile_names": [Path(path).name for path in source_paths],
         "quality_warning": selection.quality_warning,
         "warnings": list(dict.fromkeys(warnings)),
     }
