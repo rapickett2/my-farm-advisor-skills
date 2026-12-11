@@ -1,0 +1,9 @@
+# Runtime dependencies for the grower intelligence dashboard.
+# These are already present in the data-pipeline virtualenv except plotly;
+# install into that venv rather than creating a second environment.
+plotly>=6.0
+pandas>=2.0
+numpy>=1.26
+rasterio>=1.3
+geopandas>=0.14
+shapely>=2.0

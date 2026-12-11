@@ -29,6 +29,7 @@ Use My Farm Advisor as the umbrella skill for agricultural data-science and farm
 Open the subtree index that matches the request:
 
 - [Admin](admin/INDEX.md)
+- [Dashboard](dashboard/INDEX.md)
 - [Data Sources](data-sources/INDEX.md)
 - [EDA](eda/INDEX.md)
 - [Field Management](field-management/INDEX.md)
@@ -48,6 +49,10 @@ Open the subtree index that matches the request:
   [references/non-us-soil-sources.md](references/non-us-soil-sources.md)). No silent cross-border fills.
 - Use **Terrain** for DEM source policy, elevation provenance, and terrain derivatives.
 - Use **EDA** for exploration, comparisons, correlations, visualization, and time series.
+- Use **Dashboard** ([dashboard/grower-intelligence-dashboard/GUIDE.md](dashboard/grower-intelligence-dashboard/GUIDE.md))
+  when the deliverable is a grower-level dashboard: one self-contained HTML page per grower covering every
+  field, with stress ranking, crop-year-adjusted vigour against soil, a selectable boundary map, seasonal
+  weather, soil components, conservation priority, and a stated verdict on which driver the data supports.
 - Use **Data Sources** for canonical data rebuilds and farm-level intelligence reporting.
 - Use **Strategy** for maturity planning and crop-strategy decisions.
 - Use **Weather** for NASA POWER weather acquisition and downstream farm weather analysis.

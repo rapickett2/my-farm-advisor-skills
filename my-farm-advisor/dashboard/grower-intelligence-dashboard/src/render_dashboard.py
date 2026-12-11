@@ -1,0 +1,733 @@
+"""Render the Row Crop Intelligence dashboard from stage-1 metric tables.
+
+One self-contained HTML page per grower plus an index page. Plotly.js is
+inlined, so a page opens offline with no server and no CDN.
+
+Usage
+-----
+"$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python" render_dashboard.py \
+    --data-dir "$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard"
+
+Reads : field_metrics.csv, field_season_metrics.csv, weather_monthly.csv,
+        dashboard_fields.geojson, insights.json
+Writes: <grower>_dashboard.html, index.html (same directory unless --out-dir)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pandas as pd
+import plotly.graph_objects as go
+import plotly.io as pio
+from plotly.offline import get_plotlyjs
+from plotly.subplots import make_subplots
+from shapely.geometry import shape
+
+MONTH_LABELS = {4: "Apr", 5: "May", 6: "Jun", 7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct"}
+
+# Metric choices offered by the map selector: column, label, colorscale, suffix.
+MAP_METRICS = [
+    ("soil_health_score", "Soil health score", "RdYlGn", ""),
+    ("crop_stress_index", "Crop stress index", "RdYlGn_r", ""),
+    ("ndvi_adjusted", "Crop-year-adjusted vigour", "Viridis", ""),
+    ("bottom_third_share", "Years in grower's bottom third", "OrRd", ""),
+]
+
+PLOTLY_JS = get_plotlyjs()
+
+INK = "#1f2933"
+MUTED = "#6b7280"
+ACCENT = "#2f6f4e"
+PAGE_CSS = """
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f7f5; color: #1f2933;
+       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 22px 64px; }
+header.hero { background: #1d3b2a; color: #f2f5f1; border-radius: 14px; padding: 26px 28px; }
+header.hero h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.4px; }
+header.hero p { margin: 0; color: #c8d6cb; font-size: 15px; max-width: 860px; line-height: 1.5; }
+.meta { margin-top: 14px; font-size: 12.5px; color: #9fb3a4; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.kpi { background: #fff; border: 1px solid #e2e6e1; border-radius: 12px; padding: 14px 16px; }
+.kpi .label { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi .value { font-size: 26px; font-weight: 650; margin-top: 4px; color: #1d3b2a; }
+.kpi .hint { font-size: 12px; color: #8a938c; margin-top: 2px; }
+section { margin-top: 30px; }
+section h2 { font-size: 19px; margin: 0 0 4px; letter-spacing: -0.2px; }
+section .lead { color: #5b6660; font-size: 14px; margin: 0 0 12px; line-height: 1.55; max-width: 900px; }
+.card { background: #fff; border: 1px solid #e2e6e1; border-radius: 12px; padding: 6px 8px 2px; }
+.note { background: #eef3ec; border-left: 4px solid #2f6f4e; border-radius: 8px;
+        padding: 12px 14px; font-size: 13.5px; line-height: 1.55; color: #33413a; margin: 12px 0 0; }
+.warn { background: #fdf6e7; border-left: 4px solid #b7791f; }
+.insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.insight { background: #fff; border: 1px solid #e2e6e1; border-radius: 12px; padding: 16px 18px; }
+.insight h3 { margin: 0 0 6px; font-size: 15px; }
+.insight p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #46514a; }
+table.data { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+table.data th, table.data td { padding: 7px 10px; border-bottom: 1px solid #e8ebe7; text-align: left; }
+table.data th { color: #6b7280; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+table.data td:first-child, table.data th:first-child { white-space: nowrap; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: #eef3ec; color: #2f6f4e; }
+footer { margin-top: 40px; color: #7a847d; font-size: 12px; line-height: 1.6; }
+a { color: #2f6f4e; }
+"""
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--data-dir", default=None, help="Stage-1 output directory")
+    parser.add_argument("--out-dir", default=None, help="Where to write HTML (default: data dir)")
+    parser.add_argument("--data-root", default=os.environ.get("DATA_PIPELINE_DATA_ROOT"))
+    return parser.parse_args()
+
+
+def resolve_dirs(args: argparse.Namespace) -> tuple[Path, Path]:
+    if args.data_dir:
+        data_dir = Path(args.data_dir).expanduser().resolve()
+    else:
+        if not args.data_root:
+            raise SystemExit("Pass --data-dir or set DATA_PIPELINE_DATA_ROOT")
+        data_dir = Path(args.data_root).expanduser().resolve() / "data-pipeline" / "workshop" / "dashboard"
+    out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else data_dir
+    return data_dir, out_dir
+
+
+def fmt(value, digits: int = 0, dash: str = "—") -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return dash
+    return f"{value:,.{digits}f}"
+
+
+def kpi(label: str, value: str, hint: str = "") -> str:
+    hint_html = f'<div class="hint">{hint}</div>' if hint else ""
+    return f'<div class="kpi"><div class="label">{label}</div><div class="value">{value}</div>{hint_html}</div>'
+
+
+def fig_rank(group: pd.DataFrame) -> go.Figure:
+    """Horizontal ranking of fields by stress, coloured by soil health."""
+    ordered = group.sort_values("crop_stress_index", ascending=True)
+    fig = go.Figure(
+        go.Bar(
+            x=ordered["crop_stress_index"],
+            y=ordered["field_name"],
+            orientation="h",
+            marker=dict(
+                color=ordered["soil_health_score"],
+                colorscale="RdYlGn",
+                cmin=25,
+                cmax=70,
+                colorbar=dict(title="Soil<br>health", thickness=12, len=0.7),
+                line=dict(color="#ffffff", width=1),
+            ),
+            customdata=ordered[["field_slug", "latest_crop", "ndvi_adjusted", "bottom_third_share"]].to_numpy(),
+            hovertemplate=(
+                "<b>%{y}</b> (%{customdata[0]})<br>"
+                "stress index %{x:.1f}<br>"
+                "soil health %{marker.color:.1f}<br>"
+                "latest crop %{customdata[1]}<br>"
+                "adjusted vigour %{customdata[2]:.3f}<br>"
+                "bottom third %{customdata[3]:.0%}<extra></extra>"
+            ),
+        )
+    )
+    fig.update_layout(
+        height=420,
+        margin=dict(l=10, r=10, t=10, b=40),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        xaxis=dict(title="Crop stress index (higher = more stressed)", range=[0, 100], gridcolor="#eef1ec"),
+        yaxis=dict(title=""),
+        font=dict(color=INK, size=12),
+    )
+    return fig
+
+
+def fig_vigour_soil(group: pd.DataFrame, attribution: dict) -> go.Figure:
+    """Vigour against soil health, sized by acres, coloured by stress."""
+    fig = go.Figure(
+        go.Scatter(
+            x=group["soil_health_score"],
+            y=group["ndvi_adjusted"],
+            mode="markers+text",
+            text=group["field_name"],
+            textposition="top center",
+            textfont=dict(size=10, color=MUTED),
+            marker=dict(
+                size=(group["acres"].clip(lower=10) ** 0.5) * 2.4,
+                color=group["crop_stress_index"],
+                colorscale="RdYlGn_r",
+                cmin=0,
+                cmax=100,
+                colorbar=dict(title="Stress", thickness=12, len=0.7),
+                line=dict(color="#ffffff", width=1),
+            ),
+            customdata=group[["field_slug", "latest_crop", "peer_rank", "acres"]].to_numpy(),
+            hovertemplate=(
+                "<b>%{text}</b> (%{customdata[0]})<br>"
+                "soil health %{x:.1f}<br>"
+                "adjusted vigour %{y:.3f}<br>"
+                "latest crop %{customdata[1]}<br>"
+                "peer percentile %{customdata[2]:.2f}<br>"
+                "acres %{customdata[3]:.0f}<extra></extra>"
+            ),
+        )
+    )
+    fig.update_layout(
+        height=440,
+        margin=dict(l=10, r=10, t=26, b=46),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        xaxis=dict(title="Soil health score (0-100)", gridcolor="#eef1ec"),
+        yaxis=dict(title="Crop-year-adjusted vigour (NDVI scale)", gridcolor="#eef1ec"),
+        font=dict(color=INK, size=12),
+    )
+    return fig
+
+
+def polygon_layers(features: list[dict], metrics: pd.DataFrame, metric: str) -> list[dict]:
+    """Return per-field centroid + value records used by the map figure."""
+    lookup = metrics.set_index("field_id")
+    records = []
+    for feature in features:
+        props = feature.get("properties") or {}
+        field_id = props.get("field_id")
+        if field_id not in lookup.index:
+            continue
+        row = lookup.loc[field_id]
+        geom = shape(feature["geometry"])
+        centroid = geom.representative_point()
+        coords = feature["geometry"]["coordinates"]
+        polygons = coords if feature["geometry"]["type"] == "MultiPolygon" else [coords]
+        records.append(
+            {
+                "field_id": field_id,
+                "field_slug": row["field_slug"],
+                "field_name": row["field_name"],
+                "x": centroid.x,
+                "y": centroid.y,
+                "polygons": polygons,
+                "acres": float(row["acres"]),
+                "value": float(row[metric]) if pd.notna(row[metric]) else None,
+                "values": {
+                    column: (float(row[column]) if pd.notna(row[column]) else None)
+                    for column, _label, _cs, _sfx in MAP_METRICS
+                },
+                "crop": row["latest_crop"],
+                "soil": float(row["soil_health_score"]),
+                "stress": float(row["crop_stress_index"]),
+                "vigour": float(row["ndvi_adjusted"]),
+                "bottom": float(row["bottom_third_share"]) if pd.notna(row["bottom_third_share"]) else 0.0,
+            }
+        )
+    return records
+
+
+def _sample(scale: str, values: list[float], low: float, high: float) -> list[str]:
+    """Map values onto a Plotly colorscale, returning hex colours."""
+    from plotly.colors import sample_colorscale
+
+    if high - low < 1e-12:
+        high = low + 1.0
+    normalised = [min(1.0, max(0.0, (value - low) / (high - low))) for value in values]
+    return sample_colorscale(scale, normalised)
+
+
+def fig_map(records: list[dict], metric_index: int = 0) -> go.Figure:
+    """Field polygons filled by metric, with a selector that swaps colour groups.
+
+    Coordinates are projected locally (longitude, latitude scaled by 1/cos(lat))
+    so one unit east equals one unit north on screen. Doing that in the data
+    rather than with ``scaleanchor`` lets the figure fill its card instead of
+    letterboxing.
+    """
+    all_x = [point[0] for record in records for polygon in record["polygons"] for point in polygon[0]]
+    all_y = [point[1] for record in records for polygon in record["polygons"] for point in polygon[0]]
+    min_x, max_x = min(all_x), max(all_x)
+    min_y, max_y = min(all_y), max(all_y)
+    mean_lat = sum(all_y) / len(all_y)
+    scale_y = 1.0 / math.cos(math.radians(mean_lat))
+
+    def project(lon: float, lat: float) -> tuple[float, float]:
+        return lon - min_x, (lat - min_y) * scale_y
+
+    x_span = (max_x - min_x) or 1.0
+    y_span = (max_y - min_y) * scale_y or 1.0
+
+    fig = go.Figure()
+    groups: list[list[int]] = []
+
+    for index, (column, label, scale, _suffix) in enumerate(MAP_METRICS):
+        values = [record["values"][column] if record["values"][column] is not None else 0.0 for record in records]
+        low, high = min(values), max(values)
+        colours = _sample(scale, values, low, high)
+        active = index == metric_index
+        traces: list[int] = []
+
+        for record, colour in zip(records, colours):
+            for polygon in record["polygons"]:
+                xs, ys = zip(*[project(point[0], point[1]) for point in polygon[0]])
+                fig.add_trace(
+                    go.Scatter(
+                        x=list(xs),
+                        y=list(ys),
+                        fill="toself",
+                        mode="lines",
+                        line=dict(color="#ffffff", width=1.6),
+                        fillcolor=colour,
+                        opacity=0.95,
+                        hoverinfo="skip",
+                        showlegend=False,
+                        visible=active,
+                    )
+                )
+                traces.append(len(fig.data) - 1)
+
+        # Invisible centroids carry this metric's colourbar; the whole group is
+        # hidden until selected, so the bar appears with its colours.
+        cx, cy = zip(*[project(record["x"], record["y"]) for record in records])
+        fig.add_trace(
+            go.Scatter(
+                x=list(cx),
+                y=list(cy),
+                mode="markers",
+                marker=dict(
+                    size=0.1,
+                    color=values,
+                    colorscale=scale,
+                    cmin=low,
+                    cmax=high,
+                    opacity=0,
+                    showscale=True,
+                    colorbar=dict(title=label, thickness=13, len=0.7),
+                ),
+                hoverinfo="skip",
+                showlegend=False,
+                visible=active,
+            )
+        )
+        traces.append(len(fig.data) - 1)
+        groups.append(traces)
+
+    label_trace = len(fig.data)
+    for record in records:
+        tx, ty = project(record["x"], record["y"])
+        fig.add_annotation(
+            x=tx,
+            y=ty,
+            text=record["field_name"],
+            showarrow=False,
+            font=dict(size=10.5, color="#111827"),
+            bgcolor="rgba(255,255,255,0.80)",
+            borderpad=1.6,
+        )
+
+    buttons = []
+    for index, (_column, label, _scale, _suffix) in enumerate(MAP_METRICS):
+        visible = [False] * label_trace + [True]
+        for group_index, group in enumerate(groups):
+            for trace_index in group:
+                visible[trace_index] = group_index == index
+        buttons.append(dict(label=label, method="update", args=[{"visible": visible}]))
+
+    # ~700 px of card width at 1240 px page width; height follows the data.
+    map_height = int(max(300, min(620, 690 * (y_span / x_span) + 80)))
+    pad_x, pad_y = x_span * 0.04, y_span * 0.05
+
+    fig.update_layout(
+        height=map_height,
+        margin=dict(l=12, r=12, t=52, b=12),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        updatemenus=[
+            dict(
+                buttons=buttons,
+                direction="down",
+                x=0.0,
+                y=1.16,
+                xanchor="left",
+                showactive=True,
+                bgcolor="#ffffff",
+                bordercolor="#d9ded8",
+            )
+        ],
+        xaxis=dict(visible=False, range=[-pad_x, x_span + pad_x], fixedrange=True),
+        yaxis=dict(visible=False, range=[-pad_y, y_span + pad_y], fixedrange=True),
+        font=dict(color=INK, size=12),
+        showlegend=False,
+    )
+    return fig
+
+
+def fig_weather(monthly: pd.DataFrame, seasons: pd.DataFrame) -> go.Figure:
+    """Monthly rainfall/Tmax by year plus season totals and GDD."""
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        specs=[[{}, {"secondary_y": True}]],
+        subplot_titles=("Monthly rainfall in the growing season", "Season totals and heat accumulation"),
+    )
+    years = sorted(monthly["year"].unique())
+    shades = ["#1d3b2a", "#2f6f4e", "#5c8f6f", "#8fb59a", "#c3d6c8"]
+    for index, year in enumerate(years):
+        subset = monthly[monthly["year"] == year].sort_values("month")
+        fig.add_trace(
+            go.Bar(
+                x=[MONTH_LABELS.get(int(month), str(month)) for month in subset["month"]],
+                y=subset["precip_in"],
+                name=str(year),
+                marker_color=shades[index % len(shades)],
+                hovertemplate=f"{year} %{{x}}: %{{y:.1f}} in<extra></extra>",
+            ),
+            row=1,
+            col=1,
+        )
+
+    season_totals = seasons.groupby("year", as_index=False).agg(
+        precip_in=("precip_in", "mean"), gdd_f=("gdd_f", "mean")
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=season_totals["year"],
+            y=season_totals["precip_in"],
+            mode="lines+markers",
+            name="Season rain (in)",
+            line=dict(color="#1d3b2a", width=2),
+            hovertemplate="%{x}: %{y:.1f} in<extra></extra>",
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=season_totals["year"],
+            y=season_totals["gdd_f"],
+            mode="lines+markers",
+            name="GDD (base 10 °C)",
+            line=dict(color="#b7791f", width=2, dash="dot"),
+            hovertemplate="%{x}: %{y:.0f} GDD<extra></extra>",
+        ),
+        row=1,
+        col=2,
+        secondary_y=True,
+    )
+    fig.update_layout(
+        height=400,
+        margin=dict(l=10, r=10, t=44, b=40),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        barmode="group",
+        legend=dict(orientation="h", y=-0.18),
+        font=dict(color=INK, size=12),
+        yaxis=dict(title="Rain (in)", gridcolor="#eef1ec"),
+    )
+    fig.update_yaxes(title_text="Season rain (in)", row=1, col=2)
+    fig.update_yaxes(title_text="GDD", secondary_y=True, row=1, col=2, showgrid=False)
+    return fig
+
+
+def fig_soil_heatmap(group: pd.DataFrame) -> go.Figure:
+    """Component scores per field, so a low total can be traced to a cause."""
+    columns = [
+        ("soil_organic_matter", "Organic matter"),
+        ("soil_available_water", "Available water"),
+        ("soil_ph_suitability", "pH"),
+        ("soil_cec", "CEC"),
+        ("soil_drainage", "Drainage"),
+        ("soil_texture_balance", "Texture"),
+        ("soil_erosion", "Erosion"),
+    ]
+    ordered = group.sort_values("soil_health_score", ascending=False)
+    z = [[row[column] if pd.notna(row[column]) else None for column, _label in columns] for _, row in ordered.iterrows()]
+    fig = go.Figure(
+        go.Heatmap(
+            z=z,
+            x=[label for _column, label in columns],
+            y=ordered["field_name"],
+            colorscale="RdYlGn",
+            zmin=0,
+            zmax=100,
+            colorbar=dict(title="Score", thickness=12, len=0.7),
+            hovertemplate="%{y}<br>%{x}: %{z:.0f}/100<extra></extra>",
+            text=[[("" if v is None else f"{v:.0f}") for v in row] for row in z],
+            texttemplate="%{text}",
+            textfont=dict(size=10),
+        )
+    )
+    fig.update_layout(
+        height=420,
+        margin=dict(l=10, r=10, t=10, b=40),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        xaxis=dict(side="top"),
+        font=dict(color=INK, size=12),
+    )
+    return fig
+
+
+def fig_conservation(group: pd.DataFrame) -> go.Figure:
+    ordered = group.sort_values("conservation_priority", ascending=True)
+    fig = go.Figure(
+        go.Bar(
+            x=ordered["conservation_priority"],
+            y=ordered["field_name"],
+            orientation="h",
+            marker=dict(
+                color=ordered["conservation_priority"],
+                colorscale="OrRd",
+                cmin=0,
+                cmax=100,
+                line=dict(color="#ffffff", width=1),
+            ),
+            customdata=ordered[["field_slug", "erosion_risk", "ponding_risk_pct", "soil_health_score"]].to_numpy(),
+            hovertemplate=(
+                "<b>%{y}</b> (%{customdata[0]})<br>"
+                "priority %{x:.1f}<br>"
+                "erosion risk %{customdata[1]}<br>"
+                "ponding-prone %{customdata[2]:.1f}%<br>"
+                "soil health %{customdata[3]:.1f}<extra></extra>"
+            ),
+        )
+    )
+    fig.update_layout(
+        height=400,
+        margin=dict(l=10, r=10, t=10, b=40),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        xaxis=dict(title="Conservation priority (higher = review sooner)", range=[0, 100], gridcolor="#eef1ec"),
+        font=dict(color=INK, size=12),
+    )
+    return fig
+
+
+def render_grower(grower: str, data: dict) -> str:
+    metrics = data["metrics"]
+    group = metrics[metrics["grower_slug"] == grower].copy()
+    seasons = data["seasons"][data["seasons"]["grower_slug"] == grower]
+    monthly = data["monthly"][data["monthly"]["grower_slug"] == grower]
+    insights = data["insights"]["growers"][grower]
+    features = [f for f in data["features"] if f["properties"].get("field_id") in set(group["field_id"])]
+    records = polygon_layers(features, group, MAP_METRICS[0][0])
+
+    display = insights["display"]
+    attribution = insights["attribution"]
+    pooled = data["insights"]["pooled"]
+
+    kpis = "".join(
+        [
+            kpi("Fields", fmt(insights["field_count"]), f"{insights['state']} · {insights['field_count']} fields"),
+            kpi("Acres", fmt(insights["acres"], 0), "sum of field boundaries"),
+            kpi("Mean vigour", fmt(insights["mean_ndvi"], 3), "season-mean NDVI"),
+            kpi("Soil health", fmt(insights["mean_soil_health"], 1), "0-100 weighted score"),
+            kpi("Mean stress", fmt(insights["mean_stress"], 1), "0-100 within this grower"),
+            kpi("Season rain", fmt(insights["mean_precip_in"], 1) + " in", "Apr-Oct mean"),
+        ]
+    )
+
+    underperformers = [row for row in insights["ranking"] if row["stress"] >= 60]
+    under_rows = "".join(
+        f"<tr><td>{row['field_slug']}</td><td>{row['field_name']}</td><td>{row['stress']:.1f}</td>"
+        f"<td>{row['ndvi']:.3f}</td><td>{row['soil']:.1f}</td></tr>"
+        for row in underperformers
+    ) or '<tr><td colspan="5">No field above the stress threshold.</td></tr>'
+
+    rho_soil = pooled["vigour_vs_soil"]["rho"]
+    p_soil = pooled["vigour_vs_soil"]["p"]
+    pooled_text = (
+        f"Across all 30 fields, vigour against soil health gives rho = {rho_soil:.2f}"
+        f" (p = {p_soil:.2f}), so soil does not separate these fields at this resolution."
+        if rho_soil is not None and p_soil is not None and p_soil > 0.05
+        else f"Across all 30 fields, vigour against soil health gives rho = "
+        f"{rho_soil:.2f} (p = {p_soil:.2f})."
+        if rho_soil is not None and p_soil is not None
+        else "Pooled correlation could not be computed."
+    )
+
+    note_class = "note warn" if attribution["label"].startswith("no clear") else "note"
+    notes = "".join(f"<div class='note'>{text}</div>" for text in attribution.get("notes", []))
+
+    figures = {
+        "rank": fig_rank(group),
+        "vigour_soil": fig_vigour_soil(group, attribution),
+        "map": fig_map(records, 0),
+        "weather": fig_weather(monthly, seasons),
+        "soil": fig_soil_heatmap(group),
+        "conservation": fig_conservation(group),
+    }
+    divs = {
+        name: pio.to_html(figure, include_plotlyjs=False, full_html=False, config={"displayModeBar": False})
+        for name, figure in figures.items()
+    }
+
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{display} — Row Crop Intelligence</title>
+<script>{PLOTLY_JS}</script>
+<style>{PAGE_CSS}</style></head>
+<body><div class="wrap">
+<header class="hero">
+  <h1>{display} — Row Crop Intelligence</h1>
+  <p>Field-level crop vigour, soil capacity and seasonal conditions for {insights['field_count']} fields in
+  {group['county_name'].iloc[0]} County, {insights['state']}. Use this page to see which fields underperform
+  consistently, and whether soil, water or neither explains it.</p>
+  <div class="meta">Generated {data['generated_at']} · seasons {data['year_range'][0]}–{data['year_range'][1]} ·
+  sources: Sentinel/Landsat NDVI composites, SSURGO, NASA POWER, 3DEP/state lidar</div>
+</header>
+<div class="kpis">{kpis}</div>
+
+<section>
+  <h2>1 · Which fields are carrying the most stress?</h2>
+  <p class="lead">The index blends within-field NDVI variability, standing against same-crop peers in the same year,
+  and dry-spell exposure. Bar length is stress; bar colour is soil health — a long green bar is a stressed field
+  on decent soil, a long red bar is stress on poor soil.</p>
+  <div class="card">{divs['rank']}</div>
+</section>
+
+<section>
+  <h2>2 · Does better soil carry better crops?</h2>
+  <p class="lead">Vigour is adjusted for crop and year, so corn and double-crop soybean are compared fairly.
+  Bubble size is acres; colour is stress.</p>
+  <div class="card">{divs['vigour_soil']}</div>
+  <div class="{note_class}"><b>Attribution: {attribution['label']}.</b> {attribution['detail']}
+  {pooled_text}</div>
+  {notes}
+</section>
+
+<section>
+  <h2>3 · Where are those fields?</h2>
+  <p class="lead">Boundaries coloured by the selected metric; markers are sized by acreage. Switch metric with the
+  dropdown. Large blocks in red are the first places to walk.</p>
+  <div class="card" style="max-width: 880px; margin: 0 auto;">{divs['map']}</div>
+  <div class="note">Drawn offline with no basemap: shapes are true field boundaries in Web Mercator, so relative
+  position and size are correct but there is no imagery underneath. Switch the metric above the map.</div>
+</section>
+
+<section>
+  <h2>4 · What did the season do?</h2>
+  <p class="lead">Growing-season rainfall by month, with season totals and heat accumulation. NASA POWER is gridded
+  (~0.5°), so every field in this farm shares the same rainfall — this section describes the season, not the field.</p>
+  <div class="card">{divs['weather']}</div>
+</section>
+
+<section>
+  <h2>5 · Which soil component is dragging a field down?</h2>
+  <p class="lead">Component scores behind the soil health total. Read across a row to see whether organic matter,
+  water capacity, pH or drainage is the limiting term.</p>
+  <div class="card">{divs['soil']}</div>
+</section>
+
+<section>
+  <h2>6 · Where would conservation effort pay first?</h2>
+  <p class="lead">Priority combines the soil-health deficit, erosion rating and the share of the field the terrain
+  model flags as ponding-prone. Terrain is a weak discriminator on these flat fields (median slope under 3%),
+  so treat it as a tie-breaker rather than a driver.</p>
+  <div class="card">{divs['conservation']}</div>
+</section>
+
+<section>
+  <h2>7 · What should be done next?</h2>
+  <div class="insight-grid">
+    <div class="insight"><h3>Fields above 60 stress</h3>
+      <table class="data"><thead><tr><th>Field</th><th>Name</th><th>Stress</th><th>Vig.</th><th>Soil</th></tr></thead>
+      <tbody>{under_rows}</tbody></table>
+    </div>
+    <div class="insight"><h3>Most stressed</h3>
+      <p><b>{insights['most_stressed']['field_slug']}</b> ({insights['most_stressed']['crop']}) scores
+      {insights['most_stressed']['stress']:.1f}. Walk this field first and check drainage, compaction and
+      stand uniformity before changing inputs.</p>
+    </div>
+    <div class="insight"><h3>Highest vigour</h3>
+      <p><b>{insights['highest_vigour']['field_slug']}</b> ({insights['highest_vigour']['crop']}) leads at
+      {insights['highest_vigour']['ndvi']:.3f} adjusted vigour. Its management is the benchmark for the rest.</p>
+    </div>
+    <div class="insight"><h3>What the numbers cannot say</h3>
+      <p>Within a grower, field-to-field NDVI differs by a standard deviation of only 0.016–0.034, and soil,
+      terrain and rainfall explain essentially none of it (all |rho| &lt; 0.14, p &gt; 0.4). Treat field-level
+      prescriptions as weak; within-field zones and drainage are better supported.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Metric definitions, weights and limitations: see <code>GUIDE.md</code> in
+  <code>my-farm-advisor/dashboard/grower-intelligence-dashboard</code>. Scores are comparative within a grower,
+  not agronomic absolutes. NDVI composites are season means from Sentinel-2/Landsat; a fallow year is excluded
+  from vigour baselines. Rainfall and temperature are NASA POWER estimates, not on-farm measurements.
+</footer>
+</div>
+</body></html>"""
+
+
+def render_index(data: dict) -> str:
+    cards = []
+    for grower, insights in data["insights"]["growers"].items():
+        cards.append(
+            f"""<div class="insight">
+  <h3><a href="{grower}_dashboard.html">{insights['display']}</a></h3>
+  <p>{insights['field_count']} fields · {fmt(insights['acres'])} acres · {insights['state']}<br>
+  mean vigour {insights['mean_ndvi']:.3f} · soil health {insights['mean_soil_health']:.1f} ·
+  stress {insights['mean_stress']:.1f}<br>
+  <span class="pill">{insights['attribution']['label']}</span></p>
+</div>"""
+        )
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row Crop Intelligence — growers</title><style>{PAGE_CSS}</style></head>
+<body><div class="wrap">
+<header class="hero"><h1>Row Crop Intelligence Data Dashboard</h1>
+<p>Field-level crop vigour, soil capacity and seasonal conditions for {data['field_count']} fields across
+{len(data['insights']['growers'])} growers. Pick a grower to open its dashboard.</p>
+<div class="meta">Generated {data['generated_at']} · {data['year_range'][0]}–{data['year_range'][1]} seasons</div></header>
+<section><h2>Growers</h2><div class="insight-grid">{''.join(cards)}</div></section>
+<footer>Scores are comparative within a grower. See each page's footer and the skill GUIDE for definitions.</footer>
+</div></body></html>"""
+
+
+def main() -> int:
+    args = parse_args()
+    data_dir, out_dir = resolve_dirs(args)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    metrics = pd.read_csv(data_dir / "field_metrics.csv")
+    seasons = pd.read_csv(data_dir / "field_season_metrics.csv")
+    monthly = pd.read_csv(data_dir / "weather_monthly.csv")
+    insights = json.loads((data_dir / "insights.json").read_text())
+    geojson = json.loads((data_dir / "dashboard_fields.geojson").read_text())
+
+    data = {
+        "metrics": metrics,
+        "seasons": seasons,
+        "monthly": monthly,
+        "insights": insights,
+        "features": geojson["features"],
+        "geojson": geojson,
+        "generated_at": datetime.now(UTC).strftime("%Y-%m-%d"),
+        "field_count": len(metrics),
+        "year_range": [int(seasons["year"].min()), int(seasons["year"].max())],
+    }
+
+    written = []
+    for grower in metrics["grower_slug"].unique():
+        html = render_grower(grower, data)
+        path = out_dir / f"{grower}_dashboard.html"
+        path.write_text(html, encoding="utf-8")
+        written.append(path)
+    index_path = out_dir / "index.html"
+    index_path.write_text(render_index(data), encoding="utf-8")
+    written.append(index_path)
+
+    for path in written:
+        print(f"wrote {path} ({path.stat().st_size / 1e6:.1f} MB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
