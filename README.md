@@ -599,6 +599,70 @@ Any other pipeline field works with the same command (`--field <grower>:<farm>:<
 - NASA POWER is gridded (about 0.5°), not a field station, so rain and heat are regional estimates.
 - Events describe what the data show on those dates; they do not prove a cause.
 
+## Final Project — Row Crop Intelligence Data Dashboard
+
+**Skill:** [`grower-intelligence-dashboard`](my-farm-advisor/dashboard/grower-intelligence-dashboard/GUIDE.md)
+(routed from [`dashboard/INDEX.md`](my-farm-advisor/dashboard/INDEX.md)). Builds one self-contained
+HTML dashboard per grower — every field the grower operates — from standard pipeline outputs.
+Branch `final-project`; change log in [`ASSIGNMENT-FINAL-CHANGES.md`](ASSIGNMENT-FINAL-CHANGES.md);
+written interpretation in [`SUPPLEMENTARY_DASHBOARD_INFO.md`](SUPPLEMENTARY_DASHBOARD_INFO.md).
+
+**Scope:** 3 growers, 30 fields, 2,139 acres, seasons 2021–2025 — Wrightland Brothers (Lee Co., AR),
+Steele-Cooter Farms (Pemiscot Co., MO) and Coahoma (Coahoma Co., MS).
+
+<table>
+  <tr>
+    <td align="center"><a href="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/wrightland-brothers_overview.png"><img src="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/wrightland-brothers_overview.png" width="320" alt="Wrightland Brothers dashboard"></a><br><b>Wrightland Brothers</b> · AR · 10 fields</td>
+    <td align="center"><a href="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/steele-cooter-farms_overview.png"><img src="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/steele-cooter-farms_overview.png" width="320" alt="Steele-Cooter Farms dashboard"></a><br><b>Steele-Cooter Farms</b> · MO · 10 fields</td>
+    <td align="center"><a href="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/coahoma_overview.png"><img src="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/coahoma_overview.png" width="320" alt="Coahoma dashboard"></a><br><b>Coahoma</b> · MS · 10 fields</td>
+  </tr>
+</table>
+
+**What it answers:** which fields underperform, and whether soil, water or the season explains it.
+
+| Section | Content |
+| --- | --- |
+| KPI strip | fields, acres, mean vigour, mean soil health, mean stress, season rain |
+| Exploratory | stress ranking coloured by soil health; crop-year-adjusted vigour against soil health |
+| Geospatial | field boundaries filled by a metric selected from a dropdown (soil health, stress, vigour, persistence) |
+| Weather/climate | monthly growing-season rainfall by year, season totals and GDD |
+| Soil/sustainability | seven-component soil health heatmap; conservation priority combining soil deficit, erosion and ponding |
+| Narrative | fields above the stress threshold, most stressed, highest vigour, and what the data cannot support |
+
+**Findings (details in the supplementary document):** soils are the binding constraint on paper —
+organic matter averages 1.21 %, plant-available water 1.31 in — and four fields
+(`wrightland-lc-02`, `wrightland-lc-09`, `holland-ho-04`, `coahoma-ch-04`) sit in their grower's
+bottom third in three of five seasons. But after adjusting vigour for crop and year, no measured
+driver explains the between-field differences (pooled n = 30: soil rho = −0.03, p = 0.89; slope
+0.08; ponding −0.11). The dashboard reports that null result instead of inventing a driver, and
+uses persistence — not a single season — to pick the fields worth walking.
+
+**Rerun:**
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+"$V" -m pip install plotly                       # once per runtime
+
+cd my-farm-advisor/dashboard/grower-intelligence-dashboard
+"$V" src/build_dashboard_data.py                 # all growers; --grower <slug> for one
+"$V" src/render_dashboard.py                     # index.html + one page per grower
+"$V" src/smoke_dashboard.py                      # end-to-end check
+```
+
+Outputs (tables, geojson, insights, HTML) go to
+`$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/` and are never committed to this
+repository. The committed `examples/` images are screenshots of that output.
+
+**Known limitations:**
+- NASA POWER is one grid cell per farm, so rainfall and dry spells are identical across a
+  grower's fields and cannot explain differences between them; the page states this.
+- Between-field NDVI differences are small (within-grower SD 0.016–0.034) and unexplained;
+  field-level prescriptions are not supported by this data, within-field zones are.
+- Terrain is a weak discriminator on these flat fields (median slope 1.58 %); it is a
+  tie-breaker in conservation priority, not a driver.
+- Scores are comparative within a grower, not agronomic absolutes.
+
 ## Repository layout
 
 ```text

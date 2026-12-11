@@ -1,0 +1,216 @@
+# Supplementary Dashboard Information
+
+**Project:** Row Crop Intelligence Data Dashboard — final project
+**Author:** Richard Pickett
+**Branch:** `final-project` (branched from `assignment-3`)
+**Skill:** `my-farm-advisor/dashboard/grower-intelligence-dashboard/`
+
+---
+
+## 1. Project overview
+
+The deliverable is a reusable skill that turns the course data pipeline's outputs into one
+self-contained HTML dashboard per grower. It runs at grower level — every field the grower
+operates — and answers a single analytical question:
+
+> Which fields are underperforming, and is it the soil, the water, or the season?
+
+The dashboard is deliberately one story, not a chart dump. It ranks fields on a stress index,
+adjusts vigour for rotation and season, maps the result, shows what the season did, breaks
+soil into components, scores conservation priority, and then states plainly whether the
+available data support a driver at all. In this dataset the honest answer is that they
+largely do not — that null result is reported rather than dressed up.
+
+Scope covered: **3 growers, 30 fields, 2,139 acres** across Lee County (AR), Pemiscot County
+(MO) and Coahoma County (MS), five growing seasons (2021–2025).
+
+## 2. Dataset description
+
+| Layer | Source | Resolution / coverage | Used for |
+| --- | --- | --- | --- |
+| Field boundaries | Grower-drawn polygons imported in Assignment 1 (canonical pipeline `boundary/field_boundary.geojson`) | 30 fields, 20–227 acres | Map, acreage, zonal statistics |
+| Soil | USDA SSURGO via Soil Data Access (`soil/ssurgo_summary.csv`, `ssurgo_full.csv`) | Map units + horizons per field | Soil health score, components, texture |
+| Weather | NASA POWER daily (`weather/daily_weather.csv`) | ~0.5° gridded, one cell per farm | Season rainfall, GDD, hot days, dry spells |
+| Vegetation | Sentinel-2 / Landsat NDVI yearly composites (`derived/features/ndvi_year_<year>_composite.tif`) | ~10–30 m, per field-year | Vigour, within-field CV, peer rank |
+| Crop | USDA CDL majority crop (`eda/field-eda/tables/cdl_majority_crop.csv`) | Annual, 2019–2025 | Rotation context, fallow flag |
+| Terrain | 3DEP 1 m (MO, MS) and Arkansas 0.5 m state lidar; derived slope/TWI/ponding | Per field | Conservation priority tie-breaker |
+
+Notes that matter for interpretation:
+
+- **Weather cannot separate fields inside a farm.** Every field in a grower shares one NASA
+  POWER cell, so rainfall and dry-spell counts are constant within that grower. The dashboard
+  says this instead of implying field-level rain differences.
+- **NDVI composites are season means**, not peak biomass. A fallow year is excluded from
+  vigour baselines and labelled as fallow elsewhere.
+- **Terrain is close to flat.** Median slope is 1.58 % (range 0.67–2.51 %), so slope and TWI
+  carry little discriminating power on these delta fields.
+- **Missouri DEM seam.** Six Holland fields originally clipped a single 3DEP quarter-quad and
+  carried up to 69 % nodata. Fixed during this project by mosaicking adjacent quads of the
+  same lidar project; all 30 fields now have 100 % in-field elevation coverage.
+
+## 3. What the dashboard contains
+
+One page per grower plus `index.html`. Each page has seven sections:
+
+1. **Stress ranking** — horizontal bars of the crop stress index, coloured by soil health.
+2. **Vigour versus soil** — crop-year-adjusted NDVI against the soil health score, sized by
+   acres, coloured by stress; paired with the attribution verdict and its coefficients.
+3. **Map** — true field boundaries filled by a selectable metric (soil health, stress,
+   adjusted vigour, years in the grower's bottom third). No basemap, so it works offline.
+4. **Season** — monthly growing-season rainfall by year, season totals and GDD.
+5. **Soil components** — heatmap of the seven sub-scores behind each soil health total.
+6. **Conservation priority** — soil-health deficit, erosion rating and ponding-prone share.
+7. **Actions** — fields above the stress threshold, the most stressed and highest-vigour
+   fields, and an explicit statement of what the numbers cannot support.
+
+### Metric definitions
+
+| Metric | Definition |
+| --- | --- |
+| Soil health score (0–100) | Weighted components: organic matter 0.22, available water 0.20, pH 0.16, CEC 0.12, drainage 0.12, texture 0.10, erosion 0.08. Weights renormalise when a component is missing. |
+| Crop stress index (0–100) | `0.40 × within-field NDVI CV + 0.40 × (1 − peer percentile) + 0.20 × dry-spell days`, each scaled inside the grower. Peer percentile compares against the same grower, crop and year. |
+| Crop-year-adjusted vigour | Mean NDVI across field-years plus the mean residual against same-crop, same-year peers. |
+| Conservation priority (0–100) | `0.50 × soil-health deficit + 0.30 × erosion rating + 0.20 × ponding-prone share`. |
+| Dry-spell days | Days inside runs of ≥14 consecutive days below 2.5 mm, Apr 1 – Oct 31. |
+
+Every weight and threshold lives in `src/metrics.py`, and is repeated in `GUIDE.md`.
+
+## 4. Analytical interpretation
+
+### 4.1 What the dashboard shows
+
+| Grower | Fields | Acres | Mean soil health | Mean stress | Mean season NDVI |
+| --- | --- | --- | --- | --- | --- |
+| Wrightland Brothers (AR) | 10 | 911.0 | 39.8 | 30.5 | 0.369 |
+| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 40.3 | 0.378 |
+| Coahoma (MS) | 10 | 708.6 | 43.6 | 48.7 | 0.349 |
+
+**Soils are the binding constraint on paper, not water.** Organic matter averages 1.21 %
+(0.88–1.75 %), plant-available water 1.31 in (0.45–3.07 in) and pH 6.19 (5.39–7.00). Those
+low organic-matter and water-capacity values are what pull every soil score into the 30s–50s;
+pH and texture are comparatively healthy. Drainage is the most variable component: 10 fields
+are very poorly drained, 3 excessively drained.
+
+**Four fields underperform persistently**, sitting in their grower's bottom third in three of
+five seasons: `wrightland-lc-02`, `wrightland-lc-09`, `holland-ho-04`, `coahoma-ch-04`.
+Persistence is the strongest signal in the dataset — a single bad year is noise, three of
+five is a pattern worth walking.
+
+**The most stressed field in each grower** is the practical starting point: `wrightland-lc-09`
+(stress 67.0, cotton, vigour 0.339 — visibly behind its peers), `holland-ho-04` (66.7, cotton,
+vigour 0.31), `coahoma-ch-10` (63.8, soybean).
+
+### 4.2 What the data will not support
+
+After adjusting for crop and year, **no measured driver explains between-field vigour**:
+
+| Comparison (pooled, grower-centred, n = 30) | Spearman rho | p |
+| --- | --- | --- |
+| Vigour vs soil health | −0.03 | 0.89 |
+| Vigour vs within-field CV | −0.14 | 0.45 |
+| Vigour vs slope | 0.08 | 0.68 |
+| Vigour vs ponding-prone share | −0.11 | 0.57 |
+
+Per grower the story is weaker still: Coahoma and Wrightland return "no clear driver", and
+Steele-Cooter returns an *inverse* relationship (rho −0.34) — its highest-vigour field,
+`holland-ho-05`, has a middling soil score. That inversion is the most useful warning in the
+project: the soil score is not a yield predictor, and treating it as one would misallocate
+attention.
+
+The dashboard states this rather than forcing a narrative. It also explains the mechanical
+reason rainfall cannot help: within a grower, the NASA POWER cell is constant, so
+`precip_mean_in` has zero variance across fields.
+
+### 4.3 What decisions the dashboard supports
+
+- **Walk the persistent underperformers first.** Four fields, three of five seasons in the
+  bottom third — check drainage, compaction and stand uniformity before changing inputs.
+- **Do not write field-level variable-rate prescriptions from this data.** Between-field NDVI
+  differences are small (within-grower SD 0.016–0.034) and unexplained; the defensible
+  precision-ag play is within-field zones, which the earlier assignment's NDVI zone work
+  already supports.
+- **Treat drainage as the soil lever.** It is the most variable component and the one most
+  consistent with the persistent underperformers (three of the four sit on poorly or very
+  poorly drained map units).
+- **Use conservation priority as a triage list, not a score.** It ranks `holland-ho-03`,
+  `wrightland-lc-03` and `coahoma-ch-05` highest, driven mostly by soil deficit rather than
+  erosion; on flat ground the terrain term is a tie-breaker only.
+
+### 4.4 Variables that mattered most
+
+Rotation and season dominate field-to-field NDVI more than any soil property: double-crop
+soybean averages 0.47 season NDVI against 0.35 for cotton, while corn (0.36) sits with
+soybean (0.37). Any comparison that ignores crop is measuring rotation, which is exactly why
+the peer-rank adjustment exists.
+
+## 5. Reproduce
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+"$V" -m pip install plotly                     # once per runtime
+
+cd my-farm-advisor/dashboard/grower-intelligence-dashboard
+"$V" src/build_dashboard_data.py               # all growers; --grower for one
+"$V" src/render_dashboard.py                   # HTML + index
+"$V" src/smoke_dashboard.py                    # end-to-end check (~6 s)
+```
+
+Outputs land in `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/` and are not
+committed. Open `index.html` directly, or serve the directory with
+`python -m http.server --directory <that dir>`.
+
+## 6. AI usage documentation
+
+AI tooling (Hermes Agent with a coding model, and OpenCode for earlier assignments) was used
+throughout, with every output verified against the runtime data before it was kept.
+
+**Where it helped**
+
+- **Planning.** Drafted the phase plan, the section structure and the metric definitions, and
+  argued for a single narrative instead of a chart catalogue.
+- **Geospatial debugging.** Diagnosed why six Missouri fields had partial elevation coverage:
+  the clip accepted a single 3DEP quarter-quad (`nodata_ratio 0.728` against a permissive
+  `0.75` threshold) instead of mosaicking adjacent quads. The fix and its verification are
+  described below.
+- **Code generation.** Wrote the stage-1 metric builder, the Plotly renderer, the smoke test
+  and this documentation to a specification set by the author.
+- **Visual QA.** Screenshotted each rendered page and reviewed it for blank panels, clipped
+  labels, colourbar/colour mismatches and wasted space; three layout defects were found this
+  way and fixed (blank charts from script ordering, a letterboxed map, a missing colourbar
+  after switching metric).
+- **Statistical honesty.** Pushed back on an early "soil-limited" label that contradicted its
+  own negative correlation, and replaced raw peer residuals with percentile ranks once the
+  residual magnitudes proved to be sensor noise.
+
+**Where the author overruled or corrected it**
+
+- An early version labelled Steele-Cooter "soil-limited" while reporting rho = −0.56; the
+  attribution logic now respects the expected sign and reports an inverse relationship.
+- An early stress index min-max scaled raw peer residuals (median |residual| 0.011), which
+  would have ranked noise; replaced with a percentile rank.
+- Vigour initially mixed rotations (corn vs double-crop soybean); now crop-year adjusted.
+- Claimed spreads ("NDVI differs by 0.03–0.05") were replaced with measured values after
+  checking the actual distribution.
+
+**Verification performed by the author**
+
+- Every figure was traced back to a source column and spot-checked (e.g. `wrightland-lc-03`
+  NDVI 2021 = 0.463, 2025 fallow = 0.168; soil OM 0.975 %, pH 5.49).
+- The DEM fix was verified independently: 30/30 fields at 100 % in-field coverage,
+  `holland-ho-07…10` checksums unchanged, and a repeat run made nine skips and one rebuild.
+- `src/smoke_dashboard.py` asserts row counts, year coverage, score ranges, geojson joins,
+  chart count, inlined plotly.js and absence of visible `nan`/`None`.
+
+**Not AI-verified, and flagged as such:** the planting-window assumptions and dry-spell
+thresholds are analyst choices, not source facts; the terrain model's ponding proxy is
+advisory and is described that way on the page.
+
+## 7. Limitations
+
+- Scores are comparative within a grower, not agronomic absolutes.
+- Attribution is correlation at n = 10 per grower (pooled n = 30), not causation.
+- NDVI is a coarse seasonal composite; it cannot resolve within-field management effects.
+- Rainfall and temperature are gridded estimates, not on-farm measurements.
+- Terrain derivatives are advisory proxies, not engineered drainage design.
+- The dashboard reports its own uncertainty on the page rather than in a footnote only.
