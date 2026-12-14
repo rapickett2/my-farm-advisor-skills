@@ -135,7 +135,7 @@ reason rainfall cannot help: within a grower, the NASA POWER cell is constant, s
   of five seasons and sits on very poorly drained soil — check drainage, compaction and stand
   uniformity before changing inputs.
 - **Do not write field-level variable-rate prescriptions from this data.** Between-field NDVI
-  differences are small (within-grower SD 0.016–0.034) and unexplained; the defensible
+  differences are small (within-grower SD 0.014–0.021) and unexplained; the defensible
   precision-ag play is within-field zones, which the earlier assignment's NDVI zone work
   already supports.
 - **Treat drainage as the soil lever.** It is the most variable soil component, and the one

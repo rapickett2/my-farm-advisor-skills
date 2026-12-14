@@ -105,7 +105,7 @@ years — is now usable for the zone analysis.
 
 - The claim "corn carries higher NDVI" was wrong (corn 0.361 vs soybean 0.367); rotation
   differences are documented with measured values instead.
-- "NDVI differs by 0.03–0.05" was replaced by the measured within-grower SD (0.016–0.034,
+- "NDVI differs by 0.03–0.05" was replaced by the measured within-grower SD (0.014–0.021,
   widest gap 0.14).
 
 ## Zone wet/dry response (added after the first submission pass)
