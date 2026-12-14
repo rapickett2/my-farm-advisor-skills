@@ -353,6 +353,7 @@ def summarise(response: pd.DataFrame, fields: pd.DataFrame) -> dict:
                 rho_cc, p_cc = float("nan"), float("nan")
             scheme_stats[scheme] = {
                 "zones": int(len(valid)),
+                "fields": int(subset["field_slug"].nunique()),
                 "rho": round(float(rho), 3),
                 "p": round(float(p_value), 4),
                 "rho_crop_controlled": None if np.isnan(rho_cc) else round(float(rho_cc), 3),

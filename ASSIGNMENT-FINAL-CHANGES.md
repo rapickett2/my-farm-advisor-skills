@@ -135,7 +135,9 @@ hypothesis. Crop moisture response (same field, same crop, wet minus dry NDVI): 
 83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields, 55 %). The dashboard now shows the
 crop-controlled column and the crop-response table.
 
-**Irrigation and elevation vintage.** Splitting by irrigation shows the pivot elevation result
+**Irrigation and elevation vintage.** Irrigation metadata now distinguishes `pivot` (lc-07, lc-08, ho-06,
+ch-03), `precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (25 fields). Splitting by
+irrigation shows the pivot elevation result
 (crop-controlled +0.37, p = 0.04) is carried by `holland-ho-06` alone (+0.86); the other three pivots
 disagree. Elevation vintage varies by state (AR 2026 lidar after the NDVI years, MO 2014 3DEP, MS 2018)
 and Arkansas 2011→2026 change is 0.1–14.6 % of area; dropping the two graded fields (`lc-03`, `lc-09`)

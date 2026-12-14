@@ -717,15 +717,16 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
             rho_text = "&mdash;" if detail.get("rho") is None else "{:.2f}".format(detail["rho"])
             cc_text = "&mdash;" if detail.get("rho_crop_controlled") is None else "{:.2f}".format(detail["rho_crop_controlled"])
             irrigation_rows.append(
-                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
-                    irrigation, ZONE_SCHEME_LABELS.get(scheme, scheme), detail["zones"], rho_text, cc_text
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                    irrigation, ZONE_SCHEME_LABELS.get(scheme, scheme), detail.get("fields", "&mdash;"),
+                    detail["zones"], rho_text, cc_text
                 )
             )
     irrigation_table = ""
     if irrigation_rows:
         irrigation_table = (
             '<table class="data" style="margin-top: 12px;"><thead><tr><th>Irrigation</th><th>Scheme</th>'
-            "<th>Zones</th><th>rho (raw)</th><th>rho (crop-controlled)</th></tr></thead><tbody>"
+            "<th>Fields</th><th>Zones</th><th>rho (raw)</th><th>rho (crop-controlled)</th></tr></thead><tbody>"
             + "".join(irrigation_rows)
             + "</tbody></table>"
         )
@@ -767,9 +768,11 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
   separate out.</div>
   {crop_table}
   {irrigation_table}
-  <div class="note"><b>Irrigation and elevation vintage.</b> Pivot and non-pivot fields are split above: the
-  pivot elevation result (crop-controlled +0.37) is carried by one field, <code>holland-ho-06</code> (+0.86);
-  the other three pivots do not agree. Elevation itself is not a single vintage — Arkansas uses 2026 state
+  <div class="note"><b>Irrigation and elevation vintage.</b> Pivot fields are lc-07, lc-08, ho-06 and ch-03;
+  lc-05 is precision leveled and the rest are non-pivot. The pivot elevation result (crop-controlled +0.37) is
+  carried by one field, <code>holland-ho-06</code> (+0.86); the other three pivots do not agree. The single
+  precision-leveled field (lc-05) has the lowest stress index in the programme (6.2), which fits better
+  uniformity after grading — but it is one field, so it is context, not evidence. Elevation itself is not a single vintage — Arkansas uses 2026 state
   lidar (after these NDVI years), Missouri 2014 3DEP and Mississippi 2018 — and 2011→2026 lidar change on the
   Arkansas fields shows 0.1–14.6 % of area changed (lc-03 14.6 %, lc-09 10.9 %). Excluding those two graded
   fields keeps the Wrightland negative (rho −0.48, p 0.002), so grading does not explain it.</div>

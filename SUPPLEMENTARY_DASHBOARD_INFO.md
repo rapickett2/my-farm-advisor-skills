@@ -187,10 +187,13 @@ to the hypothesis. There is also a real crop effect on moisture: same-field same
 is +0.095 for soybeans (12 fields, 83 % positive), +0.026 for corn (5 fields, 60 %) and −0.006 for cotton
 (11 fields, 55 %) — cotton does not gain from wet years, soybean does.
 
-**Irrigation and elevation vintage matter and are now reported.** Pivot vs non-pivot split
-(`zone_stats.json → by_irrigation`): non-pivot zones show nothing (crop-controlled rho −0.12
-elevation, −0.06 TWI); the pivot elevation result (+0.37, p = 0.04) is carried by one field,
-`holland-ho-06` (+0.86), while the other three pivots disagree (−0.27, +0.20, −0.14). Under a pivot
+**Irrigation and elevation vintage matter and are now reported.** Irrigation is `pivot` (lc-07,
+lc-08, ho-06, ch-03), `precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (25
+fields); the split lives in `zone_stats.json → by_irrigation`. Non-pivot zones show nothing
+(crop-controlled rho −0.10 elevation, −0.04 TWI); the pivot elevation result (+0.37, p = 0.04) is
+carried by one field, `holland-ho-06` (+0.86), while the other three pivots disagree (−0.27,
++0.20, −0.14). The precision-leveled field, lc-05, is the lowest-stress field in the programme
+(6.2, 0 % bottom-third seasons) — plausibly better water uniformity after grading, but n = 1. Under a pivot
 the moisture pattern is radial and managed, so this was expected to behave differently from graded
 furrow ground — it does, but only in one field. Elevation vintage also differs by state: AR 2026
 lidar (after the NDVI years), MO 2014 3DEP, MS 2018; AR 2011→2026 lidar change is 0.1–14.6 % of
