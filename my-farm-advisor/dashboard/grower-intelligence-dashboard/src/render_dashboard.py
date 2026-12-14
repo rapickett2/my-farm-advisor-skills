@@ -24,12 +24,23 @@ from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
+from scipy.stats import spearmanr
 import plotly.io as pio
 from plotly.offline import get_plotlyjs
 from plotly.subplots import make_subplots
 from shapely.geometry import shape
 
 MONTH_LABELS = {4: "Apr", 5: "May", 6: "Jun", 7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct"}
+
+ZONE_CLASS_COLORS = {
+    "wet-sensitive": "#2c7fb8",
+    "dry-sensitive": "#d95f0e",
+    "stable-high": "#31a354",
+    "stable-low": "#c51b29",
+    "unclassified": "#d5dbd6",
+}
+ZONE_CLASS_ORDER = ["wet-sensitive", "dry-sensitive", "stable-high", "stable-low", "unclassified"]
+ZONE_SCHEME_LABELS = {"elevation": "Elevation zones", "twi": "TWI zones"}
 
 # Metric choices offered by the map selector: column, label, colorscale, suffix.
 MAP_METRICS = [
@@ -506,6 +517,227 @@ def fig_conservation(group: pd.DataFrame) -> go.Figure:
     return fig
 
 
+def fig_zone_map(zones_by_scheme: dict[str, list[dict]], grower: str, scheme_index: int = 0) -> go.Figure:
+    """Zone polygons coloured by wet/dry response class, with a scheme toggle."""
+    schemes = list(zones_by_scheme)
+    fig = go.Figure()
+    groups: list[list[int]] = []
+
+    for index, scheme in enumerate(schemes):
+        features = [f for f in zones_by_scheme[scheme] if f["properties"]["grower_slug"] == grower]
+        traces: list[int] = []
+        active = index == scheme_index
+        for feature in features:
+            geom = feature["geometry"]
+            props = feature["properties"]
+            colour = ZONE_CLASS_COLORS.get(props["zone_class"], "#d5dbd6")
+            polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+            for polygon in polygons:
+                xs = [point[0] for point in polygon[0]]
+                ys = [point[1] for point in polygon[0]]
+                fig.add_trace(
+                    go.Scatter(
+                        x=xs,
+                        y=ys,
+                        fill="toself",
+                        mode="lines",
+                        line=dict(color="#ffffff", width=0.8),
+                        fillcolor=colour,
+                        opacity=0.9,
+                        hoverinfo="skip",
+                        showlegend=False,
+                        visible=active,
+                    )
+                )
+                traces.append(len(fig.data) - 1)
+        groups.append(traces)
+
+    # Legend built from invisible markers, one per class.
+    for label in ZONE_CLASS_ORDER:
+        fig.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                marker=dict(size=10, color=ZONE_CLASS_COLORS[label]),
+                name=label,
+                showlegend=True,
+            )
+        )
+
+    all_x = [p[0] for scheme in schemes for f in zones_by_scheme[scheme] if f["properties"]["grower_slug"] == grower
+             for poly in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]])
+             for p in poly[0]]
+    all_y = [p[1] for scheme in schemes for f in zones_by_scheme[scheme] if f["properties"]["grower_slug"] == grower
+             for poly in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]])
+             for p in poly[0]]
+    min_x, max_x, min_y, max_y = min(all_x), max(all_x), min(all_y), max(all_y)
+    mean_lat = sum(all_y) / len(all_y)
+    scale_y = 1.0 / math.cos(math.radians(mean_lat))
+    x_span = (max_x - min_x) or 1.0
+    y_span = (max_y - min_y) * scale_y or 1.0
+    map_height = int(max(280, min(560, 690 * (y_span / x_span) + 90)))
+
+    buttons = []
+    for index, scheme in enumerate(schemes):
+        visible = [False] * (len(fig.data) - len(ZONE_CLASS_ORDER)) + [True] * len(ZONE_CLASS_ORDER)
+        for group_index, group in enumerate(groups):
+            for trace_index in group:
+                visible[trace_index] = group_index == index
+        buttons.append(dict(label=ZONE_SCHEME_LABELS.get(scheme, scheme), method="update", args=[{"visible": visible}]))
+
+    fig.update_layout(
+        height=map_height,
+        margin=dict(l=10, r=10, t=44, b=10),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        updatemenus=[dict(buttons=buttons, direction="down", x=0.0, y=1.15, xanchor="left", showactive=True,
+                          bgcolor="#ffffff", bordercolor="#d9ded8")],
+        legend=dict(orientation="h", y=-0.06, x=0.0),
+        xaxis=dict(visible=False, range=[min_x - x_span * 0.04, max_x + x_span * 0.04], fixedrange=True),
+        yaxis=dict(visible=False, range=[min_y - (max_y - min_y) * 0.05, max_y + (max_y - min_y) * 0.05], fixedrange=True),
+        font=dict(color=INK, size=12),
+    )
+    return fig
+
+
+def fig_zone_scatter(response: pd.DataFrame) -> go.Figure:
+    """Terrain position against wet-minus-dry response, per zone."""
+    response = response.copy()
+    if "terrain_pct" not in response.columns:
+        response["terrain_pct"] = response.groupby(["scheme", "field_slug"])["terrain_mean"].rank(pct=True)
+    fig = go.Figure()
+    for scheme, marker_symbol in (("elevation", "circle"), ("twi", "triangle-up")):
+        subset = response[response["scheme"] == scheme].dropna(subset=["delta"])
+        if subset.empty:
+            continue
+        fig.add_trace(
+            go.Scatter(
+                x=subset["terrain_pct"],
+                y=subset["delta"],
+                mode="markers",
+                name=ZONE_SCHEME_LABELS.get(scheme, scheme),
+                marker=dict(
+                    symbol=marker_symbol,
+                    size=8,
+                    color=[ZONE_CLASS_COLORS.get(label, "#d5dbd6") for label in subset["zone_class"]],
+                    line=dict(color="#4b5563", width=0.6),
+                ),
+                customdata=subset[["zone_id", "field_name", "soil_class", "terrain_band", "zone_class"]].to_numpy(),
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b> (%{customdata[1]})<br>"
+                    "terrain position %{x:.2f}<br>"
+                    "wet-dry delta %{y:+.3f}<br>"
+                    "%{customdata[2]} · band %{customdata[3]} · %{customdata[4]}<extra></extra>"
+                ),
+            )
+        )
+    fig.add_hline(y=0, line=dict(color="#9aa39c", width=1))
+    fig.update_layout(
+        height=400,
+        margin=dict(l=10, r=10, t=20, b=44),
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        xaxis=dict(title="Terrain position within field (0 = lowest, 1 = highest)", gridcolor="#eef1ec", range=[0, 1]),
+        yaxis=dict(title="Wet-year minus dry-year anomaly (NDVI)", gridcolor="#eef1ec"),
+        legend=dict(orientation="h", y=-0.25),
+        font=dict(color=INK, size=12),
+    )
+    return fig
+
+
+
+def render_zone_section(zone_response, zone_stats, grower, divs):
+    """Section 7: zone wet/dry response, scheme comparison and pivot case study."""
+    grower_zones = zone_response[zone_response["grower_slug"] == grower].copy()
+    if grower_zones.empty:
+        return ""
+    grower_zones["terrain_pct"] = grower_zones.groupby(["scheme", "field_slug"])["terrain_mean"].rank(pct=True)
+
+    rows_html = []
+    for scheme, subset in grower_zones.groupby("scheme"):
+        valid = subset.dropna(subset=["delta"])
+        if len(valid) >= 4:
+            rho, p_value = spearmanr(valid["terrain_pct"], valid["delta"])
+        else:
+            rho, p_value = float("nan"), float("nan")
+        rho_text = "&mdash;" if math.isnan(rho) else "{:.2f}".format(rho)
+        p_text = "&mdash;" if math.isnan(p_value) else "{:.2f}".format(p_value)
+        rows_html.append(
+            "<tr><td>{}</td><td>{}</td><td>{:.0f}%</td><td>{:.3f}</td><td>{}</td><td>{}</td></tr>".format(
+                ZONE_SCHEME_LABELS.get(scheme, scheme),
+                len(subset),
+                100 * (subset["zone_class"] != "unclassified").mean(),
+                valid["delta"].abs().mean(),
+                rho_text,
+                p_text,
+            )
+        )
+    scheme_rows = "".join(rows_html)
+
+    class_counts = grower_zones["zone_class"].value_counts().to_dict()
+    class_text = ", ".join(
+        "{} {}".format(count, label) for label, count in sorted(class_counts.items(), key=lambda kv: -kv[1])
+    )
+
+    pivot_rows = ""
+    pivots = (zone_stats.get("pivot_fields") or {}).get("elevation", {}).get("per_field", {})
+    twi_pivots = (zone_stats.get("pivot_fields") or {}).get("twi", {}).get("per_field", {})
+    for field_slug, detail in pivots.items():
+        if field_slug not in set(grower_zones["field_slug"]):
+            continue
+        twi = twi_pivots.get(field_slug, {})
+        pivot_rows += "<tr><td>{}</td><td>{:.0f} ft</td><td>{}</td><td>{:.2f}</td><td>{:.2f}</td></tr>".format(
+            field_slug, detail["relief_ft"], detail["zones"], detail["rho"], twi.get("rho", float("nan"))
+        )
+
+    elevation_stats = (zone_stats.get("schemes") or {}).get("elevation", {})
+    twi_stats = (zone_stats.get("schemes") or {}).get("twi", {})
+    pivot_table = ""
+    if pivot_rows:
+        pivot_table = (
+            '<table class="data" style="margin-top: 12px;"><thead><tr><th>Pivot field</th><th>Relief</th>'
+            "<th>Zones</th><th>rho (elev)</th><th>rho (TWI)</th></tr></thead><tbody>"
+            + pivot_rows
+            + "</tbody></table>"
+        )
+
+    return """<section>
+  <h2>7 · Do low zones fare worse in wet years?</h2>
+  <p class="lead">Within each field, zones are the intersection of a terrain band (elevation or TWI tercile) and a soil
+  class (drainage &times; clay band). Each zone-year is expressed as an anomaly against its own field mean, which
+  removes crop and season effects, then compared between the wettest and driest growing seasons. Blue zones lose
+  ground in wet years; orange zones lose ground in dry years.</p>
+  <div class="card" style="max-width: 880px; margin: 0 auto;">{zone_map}</div>
+  <div class="card" style="margin-top: 12px;">{zone_scatter}</div>
+  <table class="data" style="margin-top: 14px;">
+    <thead><tr><th>Scheme</th><th>Zones</th><th>Classified</th><th>Mean |&Delta;|</th><th>rho (terrain vs &Delta;)</th><th>p</th></tr></thead>
+    <tbody>{scheme_rows}</tbody>
+  </table>
+  <div class="note"><b>Zones in this grower:</b> {class_text}. A zone is only given a class when every wet-year
+  anomaly sits on one side of every dry-year anomaly and the difference clears 0.02 NDVI, so most zones stay
+  unclassified — with five seasons that is the honest outcome, not a failure of the method.</div>
+  <div class="note warn"><b>Hypothesis not supported field-wide.</b> Across all 30 fields the rank correlation
+  between terrain position and wet-minus-dry response is {rho_elev} for elevation zones (p = {p_elev}) and
+  {rho_twi} for TWI zones (p = {p_twi}). Pivot fields show a negative elevation correlation that the TWI scheme
+  does not reproduce and that flips sign in one of the four fields; treat it as a reason to inspect those fields,
+  not as a finding.</div>
+  {pivot_table}
+</section>
+
+""".format(
+        zone_map=divs.get("zone_map", ""),
+        zone_scatter=divs.get("zone_scatter", ""),
+        scheme_rows=scheme_rows,
+        class_text=class_text,
+        rho_elev=elevation_stats.get("rho_terrain_vs_delta", 0.0),
+        p_elev=elevation_stats.get("p", 0.0),
+        rho_twi=twi_stats.get("rho_terrain_vs_delta", 0.0),
+        p_twi=twi_stats.get("p", 0.0),
+        pivot_table=pivot_table,
+    )
+
+
 def render_grower(grower: str, data: dict) -> str:
     metrics = data["metrics"]
     group = metrics[metrics["grower_slug"] == grower].copy()
@@ -552,6 +784,10 @@ def render_grower(grower: str, data: dict) -> str:
     note_class = "note warn" if attribution["label"].startswith("no clear") else "note"
     notes = "".join(f"<div class='note'>{text}</div>" for text in attribution.get("notes", []))
 
+    zone_response = data.get("zone_response")
+    zone_stats = data.get("zone_stats") or {}
+    has_zones = zone_response is not None and not zone_response.empty
+
     figures = {
         "rank": fig_rank(group),
         "vigour_soil": fig_vigour_soil(group, attribution),
@@ -560,10 +796,15 @@ def render_grower(grower: str, data: dict) -> str:
         "soil": fig_soil_heatmap(group),
         "conservation": fig_conservation(group),
     }
+    if has_zones:
+        figures["zone_map"] = fig_zone_map(data.get("zones_by_scheme", {}), grower, 0)
+        figures["zone_scatter"] = fig_zone_scatter(zone_response[zone_response["grower_slug"] == grower])
     divs = {
         name: pio.to_html(figure, include_plotlyjs=False, full_html=False, config={"displayModeBar": False})
         for name, figure in figures.items()
     }
+
+    zone_section = render_zone_section(zone_response, zone_stats, grower, divs) if has_zones else ""
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -631,8 +872,8 @@ def render_grower(grower: str, data: dict) -> str:
   <div class="card">{divs['conservation']}</div>
 </section>
 
-<section>
-  <h2>7 · What should be done next?</h2>
+{zone_section}<section>
+  <h2>8 · What should be done next?</h2>
   <div class="insight-grid">
     <div class="insight"><h3>Fields above 60 stress</h3>
       <table class="data"><thead><tr><th>Field</th><th>Name</th><th>Stress</th><th>Vig.</th><th>Soil</th></tr></thead>
@@ -702,7 +943,28 @@ def main() -> int:
     insights = json.loads((data_dir / "insights.json").read_text())
     geojson = json.loads((data_dir / "dashboard_fields.geojson").read_text())
 
+    zones_dir = data_dir / "zones"
+    zone_response = pd.read_csv(zones_dir / "zone_response.csv") if (zones_dir / "zone_response.csv").exists() else None
+    zone_stats = json.loads((zones_dir / "zone_stats.json").read_text()) if (zones_dir / "zone_stats.json").exists() else {}
+    zones_by_scheme: dict[str, list[dict]] = {}
+    for scheme in ("elevation", "twi"):
+        zone_path = zones_dir / f"zones_{scheme}.geojson"
+        if zone_path.exists():
+            zones_by_scheme[scheme] = json.loads(zone_path.read_text())["features"]
+
+    if zone_response is not None:
+        class_lookup = {
+            (row.scheme, row.zone_id): row.zone_class for row in zone_response.itertuples()
+        }
+        for scheme, features in zones_by_scheme.items():
+            for feature in features:
+                props = feature["properties"]
+                props["zone_class"] = class_lookup.get((scheme, props.get("zone_id")), "unclassified")
+
     data = {
+        "zone_response": zone_response,
+        "zone_stats": zone_stats,
+        "zones_by_scheme": zones_by_scheme,
         "metrics": metrics,
         "seasons": seasons,
         "monthly": monthly,

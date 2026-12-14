@@ -38,10 +38,17 @@ V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
 "$V" src/build_dashboard_data.py
 "$V" src/build_dashboard_data.py --grower wrightland-brothers   # one grower
 
-# 2. HTML dashboards + index
+# 2. Annual NDVI from full-coverage scenes (cached; needed by steps 1, 3 and 4)
+"$V" src/ndvi_annual.py
+
+# 3. Zones, then zone wet/dry response
+"$V" src/build_zones.py
+"$V" src/build_zone_response.py
+
+# 4. HTML dashboards + index
 "$V" src/render_dashboard.py
 
-# 3. End-to-end check in a temp directory (does not touch the runtime tables)
+# 5. End-to-end check in a temp directory (does not touch the runtime tables)
 "$V" src/smoke_dashboard.py
 ```
 
@@ -55,6 +62,10 @@ Outputs land in `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/`:
 | `dashboard_fields.geojson` | field boundaries joined to the metrics used by the map |
 | `insights.json` | per-grower ranking, attribution, pooled correlations, persistent underperformers |
 | `run_manifest.json` | inputs, row counts, thresholds and any fields that could not be processed |
+| `ndvi_annual/<field>_<year>_ndvi.tif` | season-mean NDVI rebuilt from full-coverage Sentinel scenes |
+| `zones/zones_elevation.geojson`, `zones/zones_twi.geojson` | terrain-band × soil-class zones |
+| `zones/zone_year_ndvi.csv`, `zones/zone_response.csv` | zone × year NDVI and wet/dry response per zone |
+| `zones/zone_stats.json` | scheme comparison and pivot-field case study |
 | `index.html`, `<grower>_dashboard.html` | the dashboard itself |
 
 The HTML is self-contained (about 4.9 MB per grower page because Plotly.js is inlined).
@@ -119,15 +130,51 @@ these delta fields, so slope and TWI carry little signal.
 
 Days inside runs of ≥14 consecutive days below 2.5 mm within the Apr 1 – Oct 31 window.
 
+### Annual NDVI (why not the pipeline composite)
+
+`ndvi_annual.py` builds the season-mean NDVI used everywhere here from Sentinel NDVI
+scenes that cover the field fully (≥ 90 % of the best scene's in-field pixel count). It exists
+because the pipeline `ndvi_year_<year>_composite.tif` is built on the first scene's grid: for six
+Holland fields that is a 5 × 54 strip covering 4–17 % of the field in 2021 and 2023, and the
+composite also resamples partial swaths onto the full grid. Rebuilding changes the numbers
+(within-grower mean NDVI moves from about 0.35–0.38 to 0.31–0.34) and it removed three of the
+four "persistent underperformer" labels that the broken composites had produced — treat the
+earlier figures as superseded.
+
+### Zone wet/dry response (section 7)
+
+`build_zones.py` intersects a within-field terrain tercile with a soil class (drainage × clay
+band) on the 10 m NDVI grid, keeping zones ≥ 2 acres and ≥ 30 pixels. Two schemes are built:
+elevation zones and TWI zones (TWI median-filtered 3×3 before banding). `build_zone_response.py`
+samples annual NDVI per zone, converts each zone-year to an anomaly against its own field mean
+(removing crop and season), and compares the two wettest with the two driest growing seasons per
+grower:
+
+- **wet-sensitive** — Δ ≤ −0.02 NDVI and every wet-year anomaly sits below every dry-year one
+- **dry-sensitive** — Δ ≥ +0.02 with the reverse separation
+- **stable-high / stable-low** — consistent offset, |Δ| < 0.02
+- **unclassified** — fails the separation test
+
+**Result in this runtime:** 26.9 % (elevation) and 30.5 % (TWI) of zones classify. The rank
+correlation between terrain position and Δ is −0.05 (p = 0.51) and −0.04 (p = 0.59) — no
+field-wide support for "low zones lose in wet years, high zones lose in dry years". Pivot fields
+give a negative elevation correlation (−0.31, p = 0.08) that the TWI scheme does not reproduce
+(+0.15) and that flips sign in one of four fields; treat it as a reason to inspect, not a finding.
+
 ## Limitations (state these when presenting)
 
 - **Rainfall cannot separate fields inside a farm.** NASA POWER is ~0.5° gridded; every
   field in a grower shares one cell, so `precip_mean_in` and `dry_spell_days` are constant
   within a grower. The dashboard says so instead of implying field-level rain differences.
 - **Between-field NDVI differences are small**: within a grower the standard deviation of
-  season-mean NDVI is 0.016–0.034 (widest field-to-field gap 0.14). Pooled correlations with
-  soil, slope and ponding are all non-significant in this runtime (|rho| < 0.14, p > 0.4);
-  the dashboard reports the coefficients rather than inventing a driver.
+  season-mean NDVI is 0.014–0.021. Pooled correlations with soil, slope, ponding and
+  within-field CV are all non-significant in this runtime (|rho| < 0.12, p > 0.5); the dashboard
+  reports the coefficients rather than inventing a driver.
+- **Only one field persists as a bottom-third performer** (`coahoma-ch-04`, 3 of 5 seasons) on the
+  rebuilt NDVI. Any single-season ranking is weak; check the persistence columns before acting.
+- **Zone classification needs complete separation between two wet and two dry years**, so it is
+  deliberately conservative: with five seasons most zones stay unclassified and the null result
+  should be read as "not detectable at this resolution", not "no effect exists".
 - **Attribution is a correlation, not a cause.** With 10 fields per grower, |rho| ≈ 0.56
   is needed for significance; the pooled n = 30 test is the more powerful check.
 - **NDVI composites are season means** at Sentinel/Landsat resolution, not peak biomass.
@@ -147,8 +194,11 @@ grower-intelligence-dashboard/
 ├── requirements.txt
 ├── examples/                 committed screenshots (one per grower)
 └── src/
-    ├── metrics.py            every weight, ramp and threshold, plus attribution
-    ├── build_dashboard_data.py  stage 1: runtime outputs -> tidy tables
-    ├── render_dashboard.py   stage 2: tables -> self-contained HTML
-    └── smoke_dashboard.py    end-to-end check in a temp directory
+    ├── metrics.py              every weight, ramp and threshold, plus attribution
+    ├── ndvi_annual.py          season-mean NDVI from full-coverage Sentinel scenes
+    ├── build_dashboard_data.py stage 1: runtime outputs -> tidy tables
+    ├── build_zones.py          terrain band x soil class zones
+    ├── build_zone_response.py  zone anomalies, wet/dry classes, scheme comparison
+    ├── render_dashboard.py     stage 2: tables -> self-contained HTML
+    └── smoke_dashboard.py      end-to-end check in a temp directory
 ```

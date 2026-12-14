@@ -627,15 +627,21 @@ Steele-Cooter Farms (Pemiscot Co., MO) and Coahoma (Coahoma Co., MS).
 | Geospatial | field boundaries filled by a metric selected from a dropdown (soil health, stress, vigour, persistence) |
 | Weather/climate | monthly growing-season rainfall by year, season totals and GDD |
 | Soil/sustainability | seven-component soil health heatmap; conservation priority combining soil deficit, erosion and ponding |
+| Zone response | soil × terrain zones (elevation or TWI) classified on wet-vs-dry year behaviour, with scheme comparison and pivot-field case study |
 | Narrative | fields above the stress threshold, most stressed, highest vigour, and what the data cannot support |
 
 **Findings (details in the supplementary document):** soils are the binding constraint on paper —
-organic matter averages 1.21 %, plant-available water 1.31 in — and four fields
-(`wrightland-lc-02`, `wrightland-lc-09`, `holland-ho-04`, `coahoma-ch-04`) sit in their grower's
-bottom third in three of five seasons. But after adjusting vigour for crop and year, no measured
-driver explains the between-field differences (pooled n = 30: soil rho = −0.03, p = 0.89; slope
-0.08; ponding −0.11). The dashboard reports that null result instead of inventing a driver, and
-uses persistence — not a single season — to pick the fields worth walking.
+organic matter averages 1.21 %, plant-available water 1.31 in — and `coahoma-ch-04` sits in its
+grower's bottom third in three of five seasons. After adjusting vigour for crop and year, no
+measured driver explains between-field differences (pooled n = 30: soil rho = −0.04, p = 0.84;
+slope −0.06; ponding 0.00). The zone test is null too: terrain position does not predict
+wet-vs-dry response (rho = −0.05 elevation, −0.04 TWI; both p > 0.5). The dashboard reports those
+results instead of inventing a driver, and uses persistence — not a single season — to pick the
+fields worth walking.
+
+> Note: annual NDVI is rebuilt from full-coverage Sentinel scenes (`src/ndvi_annual.py`), because
+> the pipeline composite is a 5 × 54 strip for six Holland fields in 2021 and 2023. That fix moved
+> mean NDVI to 0.31–0.34 and removed three of four earlier "persistent underperformer" labels.
 
 **Rerun:**
 
@@ -645,7 +651,10 @@ V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
 "$V" -m pip install plotly                       # once per runtime
 
 cd my-farm-advisor/dashboard/grower-intelligence-dashboard
+"$V" src/ndvi_annual.py                          # season-mean NDVI from full scenes
 "$V" src/build_dashboard_data.py                 # all growers; --grower <slug> for one
+"$V" src/build_zones.py                          # elevation and TWI zones
+"$V" src/build_zone_response.py                  # wet/dry response per zone
 "$V" src/render_dashboard.py                     # index.html + one page per grower
 "$V" src/smoke_dashboard.py                      # end-to-end check
 ```
@@ -657,8 +666,10 @@ repository. The committed `examples/` images are screenshots of that output.
 **Known limitations:**
 - NASA POWER is one grid cell per farm, so rainfall and dry spells are identical across a
   grower's fields and cannot explain differences between them; the page states this.
-- Between-field NDVI differences are small (within-grower SD 0.016–0.034) and unexplained;
-  field-level prescriptions are not supported by this data, within-field zones are.
+- Between-field NDVI differences are small (within-grower SD 0.014–0.021) and unexplained;
+  field-level prescriptions are not supported by this data.
+- Zone classification requires complete separation between two wet and two dry years, so most
+  zones stay unclassified; the null zone result rules out a strong terrain effect, not a subtle one.
 - Terrain is a weak discriminator on these flat fields (median slope 1.58 %); it is a
   tie-breaker in conservation priority, not a driver.
 - Scores are comparative within a grower, not agronomic absolutes.

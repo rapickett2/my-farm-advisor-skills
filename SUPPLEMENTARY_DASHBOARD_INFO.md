@@ -31,7 +31,7 @@ Scope covered: **3 growers, 30 fields, 2,139 acres** across Lee County (AR), Pem
 | Field boundaries | Grower-drawn polygons imported in Assignment 1 (canonical pipeline `boundary/field_boundary.geojson`) | 30 fields, 20–227 acres | Map, acreage, zonal statistics |
 | Soil | USDA SSURGO via Soil Data Access (`soil/ssurgo_summary.csv`, `ssurgo_full.csv`) | Map units + horizons per field | Soil health score, components, texture |
 | Weather | NASA POWER daily (`weather/daily_weather.csv`) | ~0.5° gridded, one cell per farm | Season rainfall, GDD, hot days, dry spells |
-| Vegetation | Sentinel-2 / Landsat NDVI yearly composites (`derived/features/ndvi_year_<year>_composite.tif`) | ~10–30 m, per field-year | Vigour, within-field CV, peer rank |
+| Vegetation | Sentinel-2 NDVI scenes, rebuilt into annual season means (`workshop/dashboard/ndvi_annual/`) | ~10 m, per field-year | Vigour, within-field CV, peer rank, zone response |
 | Crop | USDA CDL majority crop (`eda/field-eda/tables/cdl_majority_crop.csv`) | Annual, 2019–2025 | Rotation context, fallow flag |
 | Terrain | 3DEP 1 m (MO, MS) and Arkansas 0.5 m state lidar; derived slope/TWI/ponding | Per field | Conservation priority tie-breaker |
 
@@ -40,8 +40,13 @@ Notes that matter for interpretation:
 - **Weather cannot separate fields inside a farm.** Every field in a grower shares one NASA
   POWER cell, so rainfall and dry-spell counts are constant within that grower. The dashboard
   says this instead of implying field-level rain differences.
-- **NDVI composites are season means**, not peak biomass. A fallow year is excluded from
-  vigour baselines and labelled as fallow elsewhere.
+- **NDVI is a season mean rebuilt from full-coverage scenes.** The pipeline's yearly composite
+  is built on the grid of its first scene: for six Holland fields that is a 5 × 54 strip covering
+  4–17 % of the field in 2021 and 2023, and partial swaths are resampled onto the full grid. This
+  project rebuilds annual NDVI as the mean of Sentinel scenes that cover the field fully (at
+  least two per field-year exist; median eight). That moved within-grower mean NDVI from about
+  0.35–0.38 to 0.31–0.34 and removed three of the four "persistent underperformer" labels the
+  broken composites had produced. Fallow years are excluded from vigour baselines.
 - **Terrain is close to flat.** Median slope is 1.58 % (range 0.67–2.51 %), so slope and TWI
   carry little discriminating power on these delta fields.
 - **Missouri DEM seam.** Six Holland fields originally clipped a single 3DEP quarter-quad and
@@ -60,7 +65,10 @@ One page per grower plus `index.html`. Each page has seven sections:
 4. **Season** — monthly growing-season rainfall by year, season totals and GDD.
 5. **Soil components** — heatmap of the seven sub-scores behind each soil health total.
 6. **Conservation priority** — soil-health deficit, erosion rating and ponding-prone share.
-7. **Actions** — fields above the stress threshold, the most stressed and highest-vigour
+7. **Zone response** — soil × terrain zones classified on wet-year vs dry-year behaviour, with a
+   scheme toggle (elevation vs TWI), a terrain-position scatter, a scheme comparison and the
+   pivot-field case study.
+8. **Actions** — fields above the stress threshold, the most stressed and highest-vigour
    fields, and an explicit statement of what the numbers cannot support.
 
 ### Metric definitions
@@ -81,9 +89,9 @@ Every weight and threshold lives in `src/metrics.py`, and is repeated in `GUIDE.
 
 | Grower | Fields | Acres | Mean soil health | Mean stress | Mean season NDVI |
 | --- | --- | --- | --- | --- | --- |
-| Wrightland Brothers (AR) | 10 | 911.0 | 39.8 | 30.5 | 0.369 |
-| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 40.3 | 0.378 |
-| Coahoma (MS) | 10 | 708.6 | 43.6 | 48.7 | 0.349 |
+| Wrightland Brothers (AR) | 10 | 911.0 | 39.8 | 35.4 | 0.34 |
+| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 36.9 | 0.34 |
+| Coahoma (MS) | 10 | 708.6 | 43.6 | 36.0 | 0.31 |
 
 **Soils are the binding constraint on paper, not water.** Organic matter averages 1.21 %
 (0.88–1.75 %), plant-available water 1.31 in (0.45–3.07 in) and pH 6.19 (5.39–7.00). Those
@@ -91,14 +99,14 @@ low organic-matter and water-capacity values are what pull every soil score into
 pH and texture are comparatively healthy. Drainage is the most variable component: 10 fields
 are very poorly drained, 3 excessively drained.
 
-**Four fields underperform persistently**, sitting in their grower's bottom third in three of
-five seasons: `wrightland-lc-02`, `wrightland-lc-09`, `holland-ho-04`, `coahoma-ch-04`.
-Persistence is the strongest signal in the dataset — a single bad year is noise, three of
-five is a pattern worth walking.
+**One field underperforms persistently** on the rebuilt NDVI: `coahoma-ch-04` sits in its
+grower's bottom third in three of five seasons. The earlier "four persistent underperformers"
+came from the truncated 2021/2023 composites and does not survive the fix. Persistence remains
+the right way to pick fields — a single bad year is noise, three of five is a pattern — but at
+this resolution only that one field clears the bar.
 
 **The most stressed field in each grower** is the practical starting point: `wrightland-lc-09`
-(stress 67.0, cotton, vigour 0.339 — visibly behind its peers), `holland-ho-04` (66.7, cotton,
-vigour 0.31), `coahoma-ch-10` (63.8, soybean).
+(stress 62.3, cotton), `holland-ho-04` (67.1, cotton), `coahoma-ch-02` (51.1, cotton).
 
 ### 4.2 What the data will not support
 
@@ -106,15 +114,15 @@ After adjusting for crop and year, **no measured driver explains between-field v
 
 | Comparison (pooled, grower-centred, n = 30) | Spearman rho | p |
 | --- | --- | --- |
-| Vigour vs soil health | −0.03 | 0.89 |
-| Vigour vs within-field CV | −0.14 | 0.45 |
-| Vigour vs slope | 0.08 | 0.68 |
-| Vigour vs ponding-prone share | −0.11 | 0.57 |
+| Vigour vs soil health | −0.04 | 0.84 |
+| Vigour vs within-field CV | 0.11 | 0.55 |
+| Vigour vs slope | −0.06 | 0.75 |
+| Vigour vs ponding-prone share | 0.00 | 0.99 |
 
-Per grower the story is weaker still: Coahoma and Wrightland return "no clear driver", and
-Steele-Cooter returns an *inverse* relationship (rho −0.34) — its highest-vigour field,
-`holland-ho-05`, has a middling soil score. That inversion is the most useful warning in the
-project: the soil score is not a yield predictor, and treating it as one would misallocate
+Per grower the story is weaker still: Coahoma (+0.27) and Wrightland (+0.26) return "no clear
+driver", and Steele-Cooter returns an *inverse* relationship (rho −0.50) — its highest-vigour
+field, `holland-ho-01`, has a middling soil score. That inversion is the most useful warning in
+the project: the soil score is not a yield predictor, and treating it as one would misallocate
 attention.
 
 The dashboard states this rather than forcing a narrative. It also explains the mechanical
@@ -123,25 +131,51 @@ reason rainfall cannot help: within a grower, the NASA POWER cell is constant, s
 
 ### 4.3 What decisions the dashboard supports
 
-- **Walk the persistent underperformers first.** Four fields, three of five seasons in the
-  bottom third — check drainage, compaction and stand uniformity before changing inputs.
+- **Walk the persistent underperformer first.** `coahoma-ch-04` is in the bottom third in three
+  of five seasons and sits on very poorly drained soil — check drainage, compaction and stand
+  uniformity before changing inputs.
 - **Do not write field-level variable-rate prescriptions from this data.** Between-field NDVI
   differences are small (within-grower SD 0.016–0.034) and unexplained; the defensible
   precision-ag play is within-field zones, which the earlier assignment's NDVI zone work
   already supports.
-- **Treat drainage as the soil lever.** It is the most variable component and the one most
-  consistent with the persistent underperformers (three of the four sit on poorly or very
-  poorly drained map units).
-- **Use conservation priority as a triage list, not a score.** It ranks `holland-ho-03`,
-  `wrightland-lc-03` and `coahoma-ch-05` highest, driven mostly by soil deficit rather than
-  erosion; on flat ground the terrain term is a tie-breaker only.
+- **Treat drainage as the soil lever.** It is the most variable soil component, and the one
+  persistent underperformer sits on very poorly drained ground.
+- **Use conservation priority as a triage list, not a score.** It ranks `wrightland-lc-03`,
+  `coahoma-ch-05` and `holland-ho-01` highest, driven mostly by soil deficit and a moderate
+  erosion rating; on flat ground the terrain term is a tie-breaker only.
 
 ### 4.4 Variables that mattered most
 
 Rotation and season dominate field-to-field NDVI more than any soil property: double-crop
-soybean averages 0.47 season NDVI against 0.35 for cotton, while corn (0.36) sits with
-soybean (0.37). Any comparison that ignores crop is measuring rotation, which is exactly why
-the peer-rank adjustment exists.
+soybean averages 0.39 season NDVI against 0.32 for cotton, while corn (0.32) sits with soybean
+(0.33). Any comparison that ignores crop is measuring rotation, which is exactly why the
+peer-rank adjustment exists.
+
+### 4.5 Zone response: do low areas hurt in wet years?
+
+Hypothesis tested: within a field, low/wet positions should lose plant health in wet years
+(waterlogging) and high/light positions in dry years. Zones are the intersection of a
+within-field terrain tercile and a soil class (drainage × clay band), built twice — once on
+relative elevation, once on TWI — and sampled against the rebuilt annual NDVI. Each zone-year
+becomes an anomaly against its own field mean, which removes crop and season, then the wettest
+two years are compared with the driest two per grower.
+
+| Scheme | Zones | Classified | Mean \|Δ\| | rho (terrain vs Δ) | p |
+| --- | --- | --- | --- | --- | --- |
+| Elevation zones | 171 | 27 % | 0.012 | −0.05 | 0.51 |
+| TWI zones | 190 | 31 % | 0.013 | −0.04 | 0.59 |
+
+**The hypothesis is not supported field-wide.** Both schemes give a rank correlation
+indistinguishable from zero, and the class counts do not cluster by terrain band. On the four
+pivot fields the elevation scheme gives rho = −0.31 (p = 0.08) while the TWI scheme gives +0.15
+(p = 0.36), and the per-field signs conflict: `holland-ho-06` −0.64 (p = 0.02),
+`wrightland-lc-07` −0.42, `coahoma-ch-03` −0.14, `wrightland-lc-08` +0.20. With four fields and
+two schemes disagreeing, that is a reason to look at those fields, not a finding.
+
+Why the answer is null rather than wrong: five seasons give only two wet and two dry contrasts;
+relief is 3–24 ft; the NDVI composite is a 10 m season mean; and the classification requires
+complete separation between wet and dry years, so most zones stay unclassified. The data can
+rule out a strong terrain effect (|rho| above roughly 0.15) but not a subtle one.
 
 ## 5. Reproduce
 
@@ -182,6 +216,12 @@ throughout, with every output verified against the runtime data before it was ke
 - **Statistical honesty.** Pushed back on an early "soil-limited" label that contradicted its
   own negative correlation, and replaced raw peer residuals with percentile ranks once the
   residual magnitudes proved to be sensor noise.
+- **Data-quality forensics.** While building zones, an implausible 4–17 % coverage on six
+  Holland fields led to the truncated 2021/2023 NDVI composites; the fix rebuilt annual NDVI
+  from full-coverage Sentinel scenes and corrected the field-level results downstream.
+- **Zoning and hypothesis testing.** Drafted the two zone schemes (elevation × soil class and
+  TWI × soil class), the strict complete-separation classifier, and the scheme comparison; the
+  author checked each zone count, coverage figure and correlation against the samples.
 
 **Where the author overruled or corrected it**
 

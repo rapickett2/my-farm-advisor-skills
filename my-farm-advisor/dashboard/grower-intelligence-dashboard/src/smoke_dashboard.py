@@ -83,6 +83,26 @@ def main() -> int:
             "geojson lost its metric join",
         )
 
+        zones = subprocess.run(
+            [sys.executable, str(HERE / "build_zones.py"), "--grower", GROWER, "--out-dir", str(out / "zones")],
+            capture_output=True,
+            text=True,
+        )
+        check(zones.returncode == 0, f"zones failed:\n{zones.stdout}\n{zones.stderr}")
+
+        response = subprocess.run(
+            [
+                sys.executable,
+                str(HERE / "build_zone_response.py"),
+                "--data-dir", str(out),
+                "--zones-dir", str(out / "zones"),
+                "--annual-dir", str(base / "workshop" / "dashboard" / "ndvi_annual"),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        check(response.returncode == 0, f"zone response failed:\n{response.stdout}\n{response.stderr}")
+
         render = subprocess.run(
             [sys.executable, str(HERE / "render_dashboard.py"), "--data-dir", str(out)],
             capture_output=True,
@@ -90,11 +110,21 @@ def main() -> int:
         )
         check(render.returncode == 0, f"render failed:\n{render.stdout}\n{render.stderr}")
 
+        zones_dir = out / "zones"
+        check((zones_dir / "zone_response.csv").exists(), "zone_response.csv missing")
+        zone_response = pd.read_csv(zones_dir / "zone_response.csv")
+        check(len(zone_response) > 0, "zone_response.csv is empty")
+        check(zone_response["zone_class"].notna().all(), "zone_class has missing values")
+        zone_stats = json.loads((zones_dir / "zone_stats.json").read_text())
+        check("elevation" in zone_stats.get("schemes", {}), "scheme comparison missing elevation")
+        check("twi" in zone_stats.get("schemes", {}), "scheme comparison missing twi")
+
         page = out / f"{GROWER}_dashboard.html"
         check(page.exists(), "grower page not written")
         check((out / "index.html").exists(), "index page not written")
         html = page.read_text(encoding="utf-8")
-        check(html.count("plotly-graph-div") >= 6, "expected at least 6 chart containers")
+        check(html.count("plotly-graph-div") >= 8, "expected at least 8 chart containers (zone section included)")
+        check("Do low zones fare worse" in html, "zone section missing from page")
         check("Plotly.newPlot" in html or "Plotly.react" in html, "no Plotly initialisation in page")
         check(len(html) > 1_000_000, "plotly.js does not look inlined")
         check("LC 01" in html, "field labels missing from page")

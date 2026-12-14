@@ -10,6 +10,11 @@ Turns data-pipeline outputs into one self-contained HTML dashboard per grower.
 - **Scores:** soil health (seven weighted components), crop stress (within-field variability,
   same-crop peer rank, dry-spell exposure), conservation priority (soil deficit, erosion,
   ponding-prone share). All weights live in `src/metrics.py`.
+- **Zones:** terrain band × soil class zones (elevation and TWI schemes) tested for wet-year vs
+  dry-year behaviour; the test is null field-wide and the page says so.
+- **NDVI source:** annual season-mean NDVI is rebuilt from full-coverage Sentinel scenes
+  (`src/ndvi_annual.py`), because the pipeline composite is a strip for six Holland fields in 2021
+  and 2023.
 - **Honesty rule:** when soil, terrain and rainfall do not explain vigour differences, the page
   says so and reports the coefficients instead of naming a driver.
 

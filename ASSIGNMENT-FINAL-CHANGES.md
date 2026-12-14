@@ -15,7 +15,10 @@ new `dashboard/INDEX.md`. Nothing else changed except the final-project section 
 | `src/metrics.py` | Every weight, ramp, threshold, the soil/stress/conservation scores, attribution and pooled correlation |
 | `src/build_dashboard_data.py` | Stage 1: runtime outputs → `field_season_metrics.csv`, `field_metrics.csv`, `weather_monthly.csv`, `dashboard_fields.geojson`, `insights.json`, `run_manifest.json` |
 | `src/render_dashboard.py` | Stage 2: tables → self-contained Plotly HTML, one page per grower plus `index.html` |
-| `src/smoke_dashboard.py` | End-to-end check in a temp directory (row counts, year coverage, score ranges, geojson join, chart count, inlined plotly.js, no visible nan/None) |
+| `src/ndvi_annual.py` | Season-mean NDVI from full-coverage Sentinel scenes (fixes truncated composites) |
+| `src/build_zones.py` | Terrain band × soil class zones for two schemes (elevation, TWI) |
+| `src/build_zone_response.py` | Zone anomalies, wet/dry classification, scheme comparison, pivot case study |
+| `src/smoke_dashboard.py` | End-to-end check in a temp directory (row counts, year coverage, score ranges, geojson join, zone outputs, chart count, inlined plotly.js, no visible nan/None) |
 | `GUIDE.md`, `README.md`, `requirements.txt` | Run instructions, metric definitions, limitations |
 | `examples/*.png` | Committed screenshots of the three grower dashboards |
 | `my-farm-advisor/dashboard/INDEX.md` | Area index |
@@ -71,6 +74,20 @@ A `--field-slug` option was added for targeted re-runs.
 two-tile mosaics; `holland-ho-07…10` checksums are byte-identical to before; a repeat farm run
 did 9 skips and 1 rebuild in 11.7 s.
 
+### Truncated NDVI composites on six Holland fields (data bug, fixed)
+
+While listing available inputs, six Holland fields (`ho-01…ho-06`) had `ndvi_year_2021` and
+`ndvi_year_2023` composites built on a 5 × 54 strip covering 4–17 % of the field, because
+`generate_ndvi_composites.py` takes its grid from the first scene it reads and resamples partial
+swaths onto it. Every field-year has at least two full-coverage Sentinel scenes (median eight),
+so `src/ndvi_annual.py` rebuilds annual NDVI as the mean of full-coverage scenes only and caches
+it per field-year.
+
+Consequences, all corrected: within-grower mean NDVI moved from 0.35–0.38 to 0.31–0.34; three of
+the four earlier "persistent underperformer" labels (`wrightland-lc-02`, `wrightland-lc-09`,
+`holland-ho-04`) disappeared, leaving only `coahoma-ch-04`; and 2023 — one of Missouri's two dry
+years — is now usable for the zone analysis.
+
 ### Renderer defects found in visual QA
 
 - **Blank charts.** Figure scripts ran before the inlined plotly.js; the library now loads in
@@ -91,26 +108,49 @@ did 9 skips and 1 rebuild in 11.7 s.
 - "NDVI differs by 0.03–0.05" was replaced by the measured within-grower SD (0.016–0.034,
   widest gap 0.14).
 
+## Zone wet/dry response (added after the first submission pass)
+
+Two zoning schemes are built for all 30 fields — within-field elevation tercile × soil class
+(drainage × clay band), and the same with TWI — then sampled against the rebuilt annual NDVI.
+Each zone-year is an anomaly against its own field mean; the two wettest and two driest years per
+grower are compared, and a zone is classified only when every wet-year anomaly sits on one side of
+every dry-year anomaly.
+
+| Scheme | Zones | Classified | Mean \|Δ\| | rho (terrain vs Δ) | p |
+| --- | --- | --- | --- | --- | --- |
+| Elevation | 171 | 27 % | 0.012 | −0.05 | 0.51 |
+| TWI | 190 | 31 % | 0.013 | −0.04 | 0.59 |
+
+**The hypothesis is not supported field-wide** (low areas worse in wet years, high areas worse in
+dry years). Pivot fields give elevation rho −0.31 (p = 0.08) but TWI +0.15 (p = 0.36), and the
+per-field signs conflict, so the dashboard presents that as a reason to inspect those fields, not
+as a finding.
+
+Zone geometry is cleaned before writing: fragments under 0.25 acres are dropped and ring
+coordinates simplified, so each zone is one polygon — without that the TWI scheme produced over
+2,000 polygon traces and the interactive map lagged.
+
 ## Results
 
 | Grower | Fields | Acres | Soil health | Stress | Season NDVI |
 | --- | --- | --- | --- | --- | --- |
-| Wrightland Brothers (AR) | 10 | 911.0 | 39.8 | 30.5 | 0.369 |
-| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 40.3 | 0.378 |
-| Coahoma (MS) | 10 | 708.6 | 43.6 | 48.7 | 0.349 |
+| Wrightland Brothers (AR) | 10 | 911.0 | 39.8 | 35.4 | 0.34 |
+| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 36.9 | 0.34 |
+| Coahoma (MS) | 10 | 708.6 | 43.6 | 36.0 | 0.31 |
 
-- Persistent underperformers (bottom third in 3 of 5 seasons): `wrightland-lc-02`,
-  `wrightland-lc-09`, `holland-ho-04`, `coahoma-ch-04`.
-- Most stressed per grower: `wrightland-lc-09` (67.0), `holland-ho-04` (66.7),
-  `coahoma-ch-10` (63.8).
-- Pooled drivers (n = 30, grower-centred): soil rho −0.03 (p 0.89), within-field CV −0.14
-  (p 0.45), slope 0.08 (p 0.68), ponding −0.11 (p 0.57).
+- Persistent underperformer (bottom third in 3 of 5 seasons): `coahoma-ch-04`.
+- Most stressed per grower: `wrightland-lc-09` (62.3), `holland-ho-04` (67.1),
+  `coahoma-ch-02` (51.1).
+- Pooled drivers (n = 30, grower-centred): soil rho −0.04 (p 0.84), within-field CV 0.11
+  (p 0.55), slope −0.06 (p 0.75), ponding 0.00 (p 0.99).
+- Zone response: elevation rho −0.05 (p 0.51), TWI rho −0.04 (p 0.59) — null.
 
 ## Validation
 
-- `"$V" src/smoke_dashboard.py` → `PASS: dashboard build, metrics and HTML render` (~6 s).
-- All four pages load with 6/6 charts drawn and no console errors; the metric selector switches
-  colours and the colourbar title together (44 traces, 11 visible per state).
+- `"$V" src/smoke_dashboard.py` → `PASS: dashboard build, metrics and HTML render` (~22 s, now
+  also builds zones and zone response in the temp directory).
+- All four pages load with 8/8 charts drawn and no console errors; the field-map metric selector
+  and the zone-map scheme selector both switch colours and colourbar together.
 - `bash -n scripts/validate.sh && ./scripts/validate.sh`.
 - Runtime tables and HTML are not committed; `git status` shows only the new skill, index
   routing, README section, change log and supplementary document.
