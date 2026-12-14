@@ -338,9 +338,32 @@ def summarise(response: pd.DataFrame, fields: pd.DataFrame) -> dict:
             "per_field": per_field,
         }
 
+    by_irrigation: dict[str, dict] = {}
+    for irrigation, group in merged.groupby("irrigation"):
+        scheme_stats: dict[str, dict] = {}
+        for scheme, subset in group.groupby("scheme"):
+            valid = subset.dropna(subset=["delta"])
+            if len(valid) < 4:
+                continue
+            rho, p_value = spearmanr(valid["terrain_pct"], valid["delta"])
+            controlled = subset.dropna(subset=["delta_crop_controlled"])
+            if len(controlled) >= 4:
+                rho_cc, p_cc = spearmanr(controlled["terrain_pct"], controlled["delta_crop_controlled"])
+            else:
+                rho_cc, p_cc = float("nan"), float("nan")
+            scheme_stats[scheme] = {
+                "zones": int(len(valid)),
+                "rho": round(float(rho), 3),
+                "p": round(float(p_value), 4),
+                "rho_crop_controlled": None if np.isnan(rho_cc) else round(float(rho_cc), 3),
+                "p_crop_controlled": None if np.isnan(p_cc) else round(float(p_cc), 4),
+            }
+        by_irrigation[str(irrigation)] = scheme_stats
+
     return {
         "threshold_ndvi": DELTA_THRESHOLD,
         "schemes": schemes,
+        "by_irrigation": by_irrigation,
         "pivot_fields": pivot_detail,
         "conclusion": (
             "No field-wide terrain-dependent wet/dry response was detected: the rank correlation between "

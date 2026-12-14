@@ -173,6 +173,14 @@ the per-grower signs conflict (Coahoma +0.27 raw / +0.13 crop-controlled; Steele
 Wrightland −0.30, p = 0.015 / −0.38, p = 0.006). The strong negative at Wrightland is the opposite of the
 hypothesis, so the honest reading is "no consistent terrain effect", not a directional finding.
 
+**Irrigation and elevation vintage.** Splitting by irrigation (pivot vs non-pivot) shows the pivot elevation
+result depends on one field: crop-controlled pivot rho is +0.37 (p = 0.04) but `holland-ho-06` alone gives
++0.86, and the other three pivots disagree (`wrightland-lc-07` −0.27, `wrightland-lc-08` +0.20,
+`coahoma-ch-03` −0.14). Elevation also has no single vintage: Arkansas uses 2026 state lidar (after the
+NDVI years), Missouri 2014 3DEP and Mississippi 2018; 2011→2026 lidar change in Arkansas shows 0.1–14.6 %
+of area changed (`wrightland-lc-03` 14.6 %, `lc-09` 10.9 %). Dropping those two graded fields strengthens
+rather than weakens the Wrightland negative (rho −0.48, p = 0.002), so grading is not the cause.
+
 **Crop moisture response** (same field, same crop, wet minus dry NDVI; `zone_stats.json → crop_response`):
 soybeans +0.095 (12 fields, 83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields,
 55 %). So cotton does not benefit from wet years while soybean clearly does — the crop effect the zone

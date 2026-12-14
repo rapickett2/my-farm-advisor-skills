@@ -135,6 +135,13 @@ hypothesis. Crop moisture response (same field, same crop, wet minus dry NDVI): 
 83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields, 55 %). The dashboard now shows the
 crop-controlled column and the crop-response table.
 
+**Irrigation and elevation vintage.** Splitting by irrigation shows the pivot elevation result
+(crop-controlled +0.37, p = 0.04) is carried by `holland-ho-06` alone (+0.86); the other three pivots
+disagree. Elevation vintage varies by state (AR 2026 lidar after the NDVI years, MO 2014 3DEP, MS 2018)
+and Arkansas 2011→2026 change is 0.1–14.6 % of area; dropping the two graded fields (`lc-03`, `lc-09`)
+strengthens the Wrightland negative (rho −0.48, p = 0.002), so grading does not explain it. Both are now
+on the page and in `zone_stats.json → by_irrigation`.
+
 **Peak-window sensitivity (Jun–Jul only).** Re-run on Jun–Jul scenes only
 (`ndvi_annual.py --months 6-7`): mean |Δ| rises to 0.017 (elevation) and 0.023 (TWI), classified
 30 % / 37 %, but rho stays negative and non-significant (−0.11, p = 0.21; −0.15, p = 0.07). Five
