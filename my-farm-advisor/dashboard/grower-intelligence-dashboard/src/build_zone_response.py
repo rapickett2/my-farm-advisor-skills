@@ -44,6 +44,7 @@ def parse_args():
     parser.add_argument("--data-dir", default=None, help="Stage-1 output dir (default workshop/dashboard)")
     parser.add_argument("--zones-dir", default=None, help="Zone dir (default <data-dir>/zones)")
     parser.add_argument("--annual-dir", default=None, help="Annual NDVI dir (default workshop/dashboard/ndvi_annual)")
+    parser.add_argument("--out-dir", default=None, help="Where to write response outputs (default zones dir)")
     return parser.parse_args()
 
 
@@ -196,11 +197,13 @@ def main() -> int:
 
     year_frame = pd.DataFrame(year_rows)
     response = pd.DataFrame(response_rows)
-    year_frame.to_csv(zones_dir / "zone_year_ndvi.csv", index=False)
-    response.to_csv(zones_dir / "zone_response.csv", index=False)
+    out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else zones_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    year_frame.to_csv(out_dir / "zone_year_ndvi.csv", index=False)
+    response.to_csv(out_dir / "zone_response.csv", index=False)
 
     stats = summarise(response, fields)
-    (zones_dir / "zone_stats.json").write_text(json.dumps(stats, indent=2))
+    (out_dir / "zone_stats.json").write_text(json.dumps(stats, indent=2))
     print(f"zone-year rows: {len(year_frame)}; zones: {len(response)}")
     print(f"all fields: rho(elevation)={stats['schemes']['elevation']['rho_terrain_vs_delta']}, "
           f"rho(twi)={stats['schemes']['twi']['rho_terrain_vs_delta']}")

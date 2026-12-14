@@ -42,6 +42,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--grower", action="append", default=None)
     parser.add_argument("--years", default=None, help="e.g. 2021-2025")
+    parser.add_argument("--months", default=None, help="Comma list or range, e.g. 6,7 or 6-7; default all scenes")
+    parser.add_argument("--out-dir", default=None, help="Cache dir (default workshop/dashboard/ndvi_annual)")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--data-root", default=os.environ.get("DATA_PIPELINE_DATA_ROOT"))
     return parser.parse_args()
@@ -57,8 +59,25 @@ def parse_years(raw: str | None) -> tuple[int, int]:
     return year, year
 
 
-def scene_paths(field_dir: Path, year: int) -> list[Path]:
-    return sorted(Path(path) for path in glob.glob(str(field_dir / "satellite" / "sentinel" / str(year) / "sentinel_*" / "sentinel_*_ndvi.tif")))
+def parse_months(raw: str | None) -> set[int] | None:
+    if not raw:
+        return None
+    months: set[int] = set()
+    for part in raw.split(","):
+        part = part.strip()
+        if "-" in part:
+            start, end = part.split("-", 1)
+            months.update(range(int(start), int(end) + 1))
+        elif part:
+            months.add(int(part))
+    return months or None
+
+
+def scene_paths(field_dir: Path, year: int, months: set[int] | None = None) -> list[Path]:
+    paths = sorted(Path(path) for path in glob.glob(str(field_dir / "satellite" / "sentinel" / str(year) / "sentinel_*" / "sentinel_*_ndvi.tif")))
+    if months:
+        paths = [path for path in paths if int(path.parent.name.split("_")[1][4:6]) in months]
+    return paths
 
 
 def _scene_coverage(path: Path, geometry: dict) -> tuple[int, rasterio.Affine, tuple[int, int], object]:
@@ -72,13 +91,16 @@ def _scene_coverage(path: Path, geometry: dict) -> tuple[int, rasterio.Affine, t
         return valid, dataset.transform, dataset.shape, dataset.crs
 
 
-def build_annual_ndvi(field_dir: Path, year: int, geometry: dict, cache_dir: Path, force: bool = False) -> Path:
+def build_annual_ndvi(
+    field_dir: Path, year: int, geometry: dict, cache_dir: Path, force: bool = False,
+    months: set[int] | None = None,
+) -> Path:
     cache_dir.mkdir(parents=True, exist_ok=True)
     target = cache_dir / f"{field_dir.name}_{year}_ndvi.tif"
     if target.exists() and not force:
         return target
 
-    paths = scene_paths(field_dir, year)
+    paths = scene_paths(field_dir, year, months)
     if not paths:
         raise FileNotFoundError(f"{field_dir.name}: no Sentinel NDVI scenes for {year}")
 
@@ -155,7 +177,8 @@ def main() -> int:
     if args.grower:
         fields = fields[fields["grower_slug"].isin(args.grower)]
     start, end = parse_years(args.years)
-    cache = base / "workshop" / "dashboard" / "ndvi_annual"
+    months = parse_months(args.months)
+    cache = Path(args.out_dir).expanduser().resolve() if args.out_dir else base / "workshop" / "dashboard" / "ndvi_annual"
 
     built = skipped = failed = 0
     for _, row in fields.iterrows():
@@ -167,7 +190,7 @@ def main() -> int:
                 skipped += 1
                 continue
             try:
-                build_annual_ndvi(field_dir, year, geometry, cache, force=args.force)
+                build_annual_ndvi(field_dir, year, geometry, cache, force=args.force, months=months)
                 built += 1
             except Exception as exc:
                 failed += 1

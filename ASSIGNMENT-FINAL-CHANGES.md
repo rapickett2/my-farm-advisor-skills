@@ -122,9 +122,15 @@ every dry-year anomaly.
 | TWI | 190 | 31 % | 0.013 | −0.04 | 0.59 |
 
 **The hypothesis is not supported field-wide** (low areas worse in wet years, high areas worse in
-dry years). Pivot fields give elevation rho −0.31 (p = 0.08) but TWI +0.15 (p = 0.36), and the
-per-field signs conflict, so the dashboard presents that as a reason to inspect those fields, not
-as a finding.
+dry years; note the hypothesis expects a positive rho and both are negative). Pivot fields give
+elevation rho −0.31 (p = 0.08) but TWI +0.15 (p = 0.36), and the per-field signs conflict, so the
+dashboard presents that as a reason to inspect those fields, not as a finding.
+
+**Peak-window sensitivity (Jun–Jul only).** Re-run on Jun–Jul scenes only
+(`ndvi_annual.py --months 6-7`): mean |Δ| rises to 0.017 (elevation) and 0.023 (TWI), classified
+30 % / 37 %, but rho stays negative and non-significant (−0.11, p = 0.21; −0.15, p = 0.07). Five
+Holland fields have no Jun–Jul scene in 2022–2023 (the same fields with truncated composites),
+so the all-months baseline stays primary.
 
 Zone geometry is cleaned before writing: fragments under 0.25 acres are dropped and ring
 coordinates simplified, so each zone is one polygon — without that the TWI scheme produced over

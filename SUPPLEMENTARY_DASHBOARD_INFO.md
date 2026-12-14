@@ -177,6 +177,12 @@ relief is 3–24 ft; the NDVI composite is a 10 m season mean; and the classific
 complete separation between wet and dry years, so most zones stay unclassified. The data can
 rule out a strong terrain effect (|rho| above roughly 0.15) but not a subtle one.
 
+A peak-window sensitivity check (Jun–Jul scenes only, since the all-months mean includes March
+bare soil and November senescence) roughly doubles the effect size — mean |Δ| 0.017 (elevation)
+and 0.023 (TWI), classified 30 % / 37 % — but it stays non-significant with the same sign as the
+baseline: rho −0.11 (p = 0.21) and −0.15 (p = 0.07). Five Holland fields lose 2022–2023 in that
+window because no Jun–Jul scene exists for them, so the all-months baseline stays primary.
+
 ## 5. Reproduce
 
 ```bash

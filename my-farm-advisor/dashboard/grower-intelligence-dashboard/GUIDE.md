@@ -136,7 +136,9 @@ Days inside runs of ≥14 consecutive days below 2.5 mm within the Apr 1 – Oct
 scenes that cover the field fully (≥ 90 % of the best scene's in-field pixel count). It exists
 because the pipeline `ndvi_year_<year>_composite.tif` is built on the first scene's grid: for six
 Holland fields that is a 5 × 54 strip covering 4–17 % of the field in 2021 and 2023, and the
-composite also resamples partial swaths onto the full grid. Rebuilding changes the numbers
+the composite also resamples partial swaths onto the full grid. `--months 6-7 --out-dir <dir>`
+builds a peak-window variant instead (used for the Jun–Jul sensitivity check; see below).
+Rebuilding changes the numbers
 (within-grower mean NDVI moves from about 0.35–0.38 to 0.31–0.34) and it removed three of the
 four "persistent underperformer" labels that the broken composites had produced — treat the
 earlier figures as superseded.
@@ -157,9 +159,19 @@ grower:
 
 **Result in this runtime:** 26.9 % (elevation) and 30.5 % (TWI) of zones classify. The rank
 correlation between terrain position and Δ is −0.05 (p = 0.51) and −0.04 (p = 0.59) — no
-field-wide support for "low zones lose in wet years, high zones lose in dry years". Pivot fields
-give a negative elevation correlation (−0.31, p = 0.08) that the TWI scheme does not reproduce
-(+0.15) and that flips sign in one of four fields; treat it as a reason to inspect, not a finding.
+field-wide support for "low zones lose in wet years, high zones lose in dry years" (the
+hypothesis expects a *positive* rho; both signs are negative). Pivot fields give a negative
+elevation correlation (−0.31, p = 0.08) that the TWI scheme does not reproduce (+0.15) and that
+flips sign in one of four fields; treat it as a reason to inspect, not a finding.
+
+**Peak-window check (Jun–Jul only):** because the all-months mean includes March bare soil and
+November senescence, the comparison was repeated on Jun–Jul scenes only
+(`ndvi_annual.py --months 6-7 --out-dir …/ndvi_annual_junjul`, then
+`build_zone_response.py --annual-dir … --out-dir …/zones_junjul`). Effect size roughly doubles
+(mean |Δ| 0.017 elevation, 0.023 TWI; classified 30 % / 37 %) but stays non-significant and
+keeps the same sign: rho −0.11 (p = 0.21) and −0.15 (p = 0.07). It also costs five Holland
+fields their 2022–2023 seasons — those years have no Jun–Jul scene — so the all-months baseline
+remains primary and Jun–Jul is reported as a sensitivity check.
 
 ## Limitations (state these when presenting)
 
