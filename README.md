@@ -635,7 +635,8 @@ organic matter averages 1.21 %, plant-available water 1.31 in — and `coahoma-c
 grower's bottom third in three of five seasons. After adjusting vigour for crop and year, no
 measured driver explains between-field differences (pooled n = 30: soil rho = −0.04, p = 0.84;
 slope −0.06; ponding 0.00). The zone test is null too: terrain position does not predict
-wet-vs-dry response (rho = −0.05 elevation, −0.04 TWI; both p > 0.5). The dashboard reports those
+wet-vs-dry response (rho = −0.05 elevation, −0.04 TWI; both p > 0.5), and stays null after controlling for
+crop, even though crop matters on its own (soybeans +0.095 wet-minus-dry NDVI, cotton −0.006). The dashboard reports those
 results instead of inventing a driver, and uses persistence — not a single season — to pick the
 fields worth walking.
 

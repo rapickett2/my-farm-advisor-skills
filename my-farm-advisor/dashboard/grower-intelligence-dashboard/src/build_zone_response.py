@@ -111,6 +111,12 @@ def main() -> int:
     annual_dir = Path(args.annual_dir).expanduser().resolve() if args.annual_dir else data_dir / "ndvi_annual"
     weather = pd.read_csv(base / "eda" / "field-eda" / "tables" / "season_weather.csv")
     fields = pd.read_csv(data_dir / "field_metrics.csv")
+    crop_table = pd.read_csv(base / "eda" / "field-eda" / "tables" / "cdl_majority_crop.csv")
+    crop_lookup = {
+        (str(row.field_id), int(row.year)): str(row.crop)
+        for row in crop_table.itertuples()
+        if 2021 <= int(row.year) <= 2025
+    }
 
     year_rows: list[dict] = []
     response_rows: list[dict] = []
@@ -165,6 +171,27 @@ def main() -> int:
                         }
                     )
 
+                # Crop-controlled contrast: only compare years growing the same
+                # crop, centring within each field-crop pair first. Rotations in
+                # this runtime line up with wetness (corn in the dry years,
+                # cotton in the wet ones), so the raw contrast is confounded.
+                by_crop: dict[str, dict[int, float]] = {}
+                for year, anomaly in anomalies.items():
+                    crop = crop_lookup.get((field_slug, year))
+                    if crop:
+                        by_crop.setdefault(crop, {})[year] = anomaly
+                crop_diffs = []
+                for crop, crop_years in by_crop.items():
+                    if len(crop_years) < 2:
+                        continue
+                    centre = float(np.mean(list(crop_years.values())))
+                    centred = {year: value - centre for year, value in crop_years.items()}
+                    wet_values = [value for year, value in centred.items() if year in wet]
+                    dry_values = [value for year, value in centred.items() if year in dry]
+                    if wet_values and dry_values:
+                        crop_diffs.append(float(np.mean(wet_values) - np.mean(dry_values)))
+                delta_crop_controlled = float(np.mean(crop_diffs)) if crop_diffs else float("nan")
+
                 label, delta, mean_anomaly = classify(anomalies, wet, dry)
                 response_rows.append(
                     {
@@ -185,6 +212,8 @@ def main() -> int:
                         "terrain_mean": props["terrain_mean"],
                         "zone_class": label,
                         "delta": delta,
+                        "delta_crop_controlled": round(delta_crop_controlled, 4) if not np.isnan(delta_crop_controlled) else float("nan"),
+                        "crop_combos": len(crop_diffs),
                         "mean_anomaly": mean_anomaly,
                         "years_used": len(anomalies),
                         "ndvi_2021": round(anomalies.get(2021, float("nan")), 4),
@@ -203,11 +232,57 @@ def main() -> int:
     response.to_csv(out_dir / "zone_response.csv", index=False)
 
     stats = summarise(response, fields)
+    stats["crop_response"] = crop_response(data_dir)
     (out_dir / "zone_stats.json").write_text(json.dumps(stats, indent=2))
     print(f"zone-year rows: {len(year_frame)}; zones: {len(response)}")
     print(f"all fields: rho(elevation)={stats['schemes']['elevation']['rho_terrain_vs_delta']}, "
           f"rho(twi)={stats['schemes']['twi']['rho_terrain_vs_delta']}")
     return 0
+
+
+def crop_response(data_dir: Path) -> list[dict]:
+    """Same-field, same-crop wet-minus-dry NDVI contrast per crop.
+
+    Isolates the crop-moisture idea from terrain: for every field grown to one
+    crop in both a wet and a dry season, compare its centred NDVI anomaly.
+    """
+    path = data_dir / "field_season_metrics.csv"
+    if not path.exists():
+        return []
+    season = pd.read_csv(path)
+    season = season[~season["is_fallow"].fillna(False)].copy()
+    state = season["grower_slug"].map({"wrightland-brothers": "AR", "steele-cooter-farms": "MO", "coahoma": "MS"})
+    season["state"] = state
+    wet = {"AR": {2024, 2025}, "MO": {2024, 2025}, "MS": {2021, 2025}}
+    dry = {"AR": {2022, 2023}, "MO": {2022, 2023}, "MS": {2022, 2023}}
+    season["anomaly"] = season["ndvi_mean"] - season.groupby("field_slug")["ndvi_mean"].transform("mean")
+    season["is_wet"] = [year in wet.get(st, set()) for year, st in zip(season["year"], season["state"])]
+    season["is_dry"] = [year in dry.get(st, set()) for year, st in zip(season["year"], season["state"])]
+
+    rows = []
+    for (field_slug, crop), group in season.groupby(["field_slug", "crop"]):
+        wet_values = group.loc[group["is_wet"], "anomaly"]
+        dry_values = group.loc[group["is_dry"], "anomaly"]
+        if wet_values.empty or dry_values.empty:
+            continue
+        rows.append({"crop": crop, "field_slug": field_slug, "contrast": float(wet_values.mean() - dry_values.mean())})
+    if not rows:
+        return []
+    frame = pd.DataFrame(rows)
+    summary = frame.groupby("crop").agg(
+        fields=("contrast", "size"),
+        mean_wet_minus_dry=("contrast", "mean"),
+        share_positive=("contrast", lambda values: float((values > 0).mean())),
+    )
+    return [
+        {
+            "crop": crop,
+            "fields": int(row["fields"]),
+            "mean_wet_minus_dry": round(float(row["mean_wet_minus_dry"]), 4),
+            "share_positive": round(float(row["share_positive"]), 2),
+        }
+        for crop, row in summary.sort_values("mean_wet_minus_dry", ascending=False).iterrows()
+    ]
 
 
 def summarise(response: pd.DataFrame, fields: pd.DataFrame) -> dict:
@@ -220,8 +295,17 @@ def summarise(response: pd.DataFrame, fields: pd.DataFrame) -> dict:
         if len(valid) < 4:
             return {"zones": int(len(frame)), "rho_terrain_vs_delta": None, "p": None}
         rho, p_value = spearmanr(valid["terrain_pct"], valid["delta"])
+        controlled = valid.dropna(subset=["delta_crop_controlled"])
+        if len(controlled) >= 4:
+            rho_cc, p_cc = spearmanr(controlled["terrain_pct"], controlled["delta_crop_controlled"])
+        else:
+            rho_cc, p_cc = float("nan"), float("nan")
         return {
             "zones": int(len(frame)),
+            "zones_crop_controlled": int(len(controlled)),
+            "rho_terrain_vs_delta_crop_controlled": None if np.isnan(rho_cc) else round(float(rho_cc), 3),
+            "p_crop_controlled": None if np.isnan(p_cc) else round(float(p_cc), 4),
+            "mean_abs_delta_crop_controlled": round(float(controlled["delta_crop_controlled"].abs().mean()), 4) if len(controlled) else None,
             "classified_share": round(float((frame["zone_class"] != "unclassified").mean()), 3),
             "mean_abs_delta": round(float(valid["delta"].abs().mean()), 4),
             "share_abs_delta_ge_threshold": round(float((valid["delta"].abs() >= DELTA_THRESHOLD).mean()), 3),
@@ -261,7 +345,8 @@ def summarise(response: pd.DataFrame, fields: pd.DataFrame) -> dict:
         "conclusion": (
             "No field-wide terrain-dependent wet/dry response was detected: the rank correlation between "
             "within-field terrain position and the wet-minus-dry anomaly is indistinguishable from zero in "
-            "both zoning schemes across all 30 fields. Pivot fields show a negative elevation correlation "
+            "both zoning schemes across all 30 fields, and stays null after controlling for crop (the "
+            "rotations here line up with wetness: corn in dry years, cotton in wet). Pivot fields show a negative elevation correlation "
             "that is not reproduced by the TWI scheme and flips sign in one of the four fields, so it is "
             "suggestive at best and should be treated as a hypothesis for field-level checking, not a finding."
         ),

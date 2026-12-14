@@ -661,19 +661,39 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
             rho, p_value = spearmanr(valid["terrain_pct"], valid["delta"])
         else:
             rho, p_value = float("nan"), float("nan")
+        controlled = subset.dropna(subset=["delta_crop_controlled"]) if "delta_crop_controlled" in subset else valid.iloc[0:0]
+        if len(controlled) >= 4:
+            rho_cc, p_cc = spearmanr(controlled["terrain_pct"], controlled["delta_crop_controlled"])
+        else:
+            rho_cc, p_cc = float("nan"), float("nan")
         rho_text = "&mdash;" if math.isnan(rho) else "{:.2f}".format(rho)
         p_text = "&mdash;" if math.isnan(p_value) else "{:.2f}".format(p_value)
+        cc_text = "&mdash;" if math.isnan(rho_cc) else "{:.2f}".format(rho_cc)
         rows_html.append(
-            "<tr><td>{}</td><td>{}</td><td>{:.0f}%</td><td>{:.3f}</td><td>{}</td><td>{}</td></tr>".format(
+            "<tr><td>{}</td><td>{}</td><td>{:.0f}%</td><td>{:.3f}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
                 ZONE_SCHEME_LABELS.get(scheme, scheme),
                 len(subset),
                 100 * (subset["zone_class"] != "unclassified").mean(),
                 valid["delta"].abs().mean(),
                 rho_text,
                 p_text,
+                cc_text,
             )
         )
     scheme_rows = "".join(rows_html)
+
+    crop_rows = "".join(
+        "<tr><td>{}</td><td>{}</td><td>{:+.3f}</td><td>{:.0f}%</td></tr>".format(
+            row["crop"], row["fields"], row["mean_wet_minus_dry"], 100 * row["share_positive"]
+        )
+        for row in (zone_stats.get("crop_response") or [])
+    )
+    crop_table = ""
+    if crop_rows:
+        crop_table = (
+            '<table class="data" style="margin-top: 12px;"><thead><tr><th>Crop</th><th>Fields</th>'
+            "<th>Wet &minus; dry NDVI</th><th>Share positive</th></tr></thead><tbody>" + crop_rows + "</tbody></table>"
+        )
 
     class_counts = grower_zones["zone_class"].value_counts().to_dict()
     class_text = ", ".join(
@@ -711,7 +731,7 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
   <div class="card" style="max-width: 880px; margin: 0 auto;">{zone_map}</div>
   <div class="card" style="margin-top: 12px;">{zone_scatter}</div>
   <table class="data" style="margin-top: 14px;">
-    <thead><tr><th>Scheme</th><th>Zones</th><th>Classified</th><th>Mean |&Delta;|</th><th>rho (terrain vs &Delta;)</th><th>p</th></tr></thead>
+    <thead><tr><th>Scheme</th><th>Zones</th><th>Classified</th><th>Mean |&Delta;|</th><th>rho (terrain vs &Delta;)</th><th>p</th><th>rho (crop-controlled)</th></tr></thead>
     <tbody>{scheme_rows}</tbody>
   </table>
   <div class="note"><b>Zones in this grower:</b> {class_text}. A zone is only given a class when every wet-year
@@ -719,9 +739,14 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
   unclassified — with five seasons that is the honest outcome, not a failure of the method.</div>
   <div class="note warn"><b>Hypothesis not supported field-wide.</b> Across all 30 fields the rank correlation
   between terrain position and wet-minus-dry response is {rho_elev} for elevation zones (p = {p_elev}) and
-  {rho_twi} for TWI zones (p = {p_twi}). Pivot fields show a negative elevation correlation that the TWI scheme
-  does not reproduce and that flips sign in one of the four fields; treat it as a reason to inspect those fields,
-  not as a finding.</div>
+  {rho_twi} for TWI zones (p = {p_twi}). Rotations here line up with wetness (corn in the dry years, cotton in
+  the wet ones), so the table also shows a crop-controlled version that only compares years growing the same crop;
+  it is null too. Pivot fields show a negative elevation correlation that the TWI scheme does not reproduce and
+  that flips sign in one of the four fields; treat it as a reason to inspect those fields, not as a finding.</div>
+  <div class="note"><b>Crop moisture response (same field, same crop):</b> soybeans gain most in wet years,
+  cotton is flat, corn is weakly positive on only five fields. That is the crop effect the zone test has to
+  separate out.</div>
+  {crop_table}
   {pivot_table}
 </section>
 
@@ -735,6 +760,7 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
         rho_twi=twi_stats.get("rho_terrain_vs_delta", 0.0),
         p_twi=twi_stats.get("p", 0.0),
         pivot_table=pivot_table,
+        crop_table=crop_table,
     )
 
 

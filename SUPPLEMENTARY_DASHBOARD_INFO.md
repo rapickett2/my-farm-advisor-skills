@@ -177,6 +177,16 @@ relief is 3–24 ft; the NDVI composite is a 10 m season mean; and the classific
 complete separation between wet and dry years, so most zones stay unclassified. The data can
 rule out a strong terrain effect (|rho| above roughly 0.15) but not a subtle one.
 
+**Crop is a confounder, and controlling for it does not change the verdict.** Wetness and rotation line
+up: in the dry years (2022–2023) corn and peanuts were common and cotton was scarce, while cotton
+dominated the wet years (2024–2025). Comparing only years that grew the same crop (anomalies centred
+within each field × crop pair) gives elevation rho 0.00 (p = 0.96) and TWI −0.07 (p = 0.39) — null. Per
+grower the signs conflict: Coahoma +0.27 raw / +0.13 controlled, Steele 0.00 / +0.26 (p = 0.04),
+Wrightland −0.30 (p = 0.015) / −0.38 (p = 0.006) — the last is significant in the direction *opposite*
+to the hypothesis. There is also a real crop effect on moisture: same-field same-crop wet-minus-dry NDVI
+is +0.095 for soybeans (12 fields, 83 % positive), +0.026 for corn (5 fields, 60 %) and −0.006 for cotton
+(11 fields, 55 %) — cotton does not gain from wet years, soybean does.
+
 A peak-window sensitivity check (Jun–Jul scenes only, since the all-months mean includes March
 bare soil and November senescence) roughly doubles the effect size — mean |Δ| 0.017 (elevation)
 and 0.023 (TWI), classified 30 % / 37 % — but it stays non-significant with the same sign as the

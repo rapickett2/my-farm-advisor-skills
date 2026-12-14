@@ -126,6 +126,15 @@ dry years; note the hypothesis expects a positive rho and both are negative). Pi
 elevation rho −0.31 (p = 0.08) but TWI +0.15 (p = 0.36), and the per-field signs conflict, so the
 dashboard presents that as a reason to inspect those fields, not as a finding.
 
+**Crop control and crop moisture response.** Rotations line up with wetness (corn in dry years, cotton in
+wet years), so `build_zone_response.py` also computes a crop-controlled Δ — anomalies centred within each
+field × crop pair, comparing only same-crop years. Across all fields it stays null (elevation rho 0.00,
+p = 0.96; TWI −0.07, p = 0.39). Per grower the signs conflict: Coahoma +0.27/+0.13, Steele 0.00/+0.26
+(p = 0.04), Wrightland −0.30 (p = 0.015)/−0.38 (p = 0.006) — the last is significant but opposite the
+hypothesis. Crop moisture response (same field, same crop, wet minus dry NDVI): soybeans +0.095 (12 fields,
+83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields, 55 %). The dashboard now shows the
+crop-controlled column and the crop-response table.
+
 **Peak-window sensitivity (Jun–Jul only).** Re-run on Jun–Jul scenes only
 (`ndvi_annual.py --months 6-7`): mean |Δ| rises to 0.017 (elevation) and 0.023 (TWI), classified
 30 % / 37 %, but rho stays negative and non-significant (−0.11, p = 0.21; −0.15, p = 0.07). Five

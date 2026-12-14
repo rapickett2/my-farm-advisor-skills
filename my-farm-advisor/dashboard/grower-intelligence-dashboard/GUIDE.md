@@ -164,6 +164,20 @@ hypothesis expects a *positive* rho; both signs are negative). Pivot fields give
 elevation correlation (−0.31, p = 0.08) that the TWI scheme does not reproduce (+0.15) and that
 flips sign in one of four fields; treat it as a reason to inspect, not a finding.
 
+**Crop control.** Rotations here line up with wetness — in the dry years (2022–2023) corn and peanuts were
+common and cotton was not; in the wet years (2024–2025) cotton dominated. A raw wet-minus-dry contrast
+therefore mixes crop tolerance with moisture response. `build_zone_response.py` also computes a
+crop-controlled Δ: anomalies are centred within each field × crop pair and only years growing the same crop
+are compared. Across all fields it is still null (elevation rho 0.00, p = 0.96; TWI −0.07, p = 0.39), and
+the per-grower signs conflict (Coahoma +0.27 raw / +0.13 crop-controlled; Steele 0.00 / +0.26, p = 0.04;
+Wrightland −0.30, p = 0.015 / −0.38, p = 0.006). The strong negative at Wrightland is the opposite of the
+hypothesis, so the honest reading is "no consistent terrain effect", not a directional finding.
+
+**Crop moisture response** (same field, same crop, wet minus dry NDVI; `zone_stats.json → crop_response`):
+soybeans +0.095 (12 fields, 83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields,
+55 %). So cotton does not benefit from wet years while soybean clearly does — the crop effect the zone
+test has to separate out.
+
 **Peak-window check (Jun–Jul only):** because the all-months mean includes March bare soil and
 November senescence, the comparison was repeated on Jun–Jul scenes only
 (`ndvi_annual.py --months 6-7 --out-dir …/ndvi_annual_junjul`, then
