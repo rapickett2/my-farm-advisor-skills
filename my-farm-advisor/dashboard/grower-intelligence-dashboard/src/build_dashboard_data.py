@@ -38,6 +38,7 @@ from rasterio.warp import transform_geom
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import metrics  # noqa: E402  (local module, resolved next to this file)
+import ndvi_annual  # noqa: E402
 
 SEASON_START_MONTHDAY = (4, 1)
 SEASON_END_MONTHDAY = (10, 31)
@@ -145,7 +146,8 @@ def monthly_weather(field_path: Path, year: int) -> list[dict]:
 
 
 def ndvi_for_year(field_path: Path, year: int, geometry: dict) -> dict:
-    path = field_path / "derived" / "features" / f"ndvi_year_{year}_composite.tif"
+    """Season-mean NDVI from full-coverage scenes (see ndvi_annual.py)."""
+    path = field_path
     if not path.exists():
         return {"ndvi_mean": None, "ndvi_p95": None, "ndvi_cv": None, "ndvi_valid_px": 0}
     with rasterio.open(path) as dataset:
@@ -226,7 +228,10 @@ def build(base: Path, growers: list[str] | None, years: tuple[int, int] | None, 
             year = int(weather["year"])
             crop, crop_pct = crop_by_year.get(year, (None, None))
             extra = season_weather(path, year)
-            stats = ndvi_for_year(path, year, geometry)
+            # Rebuilt from full-coverage Sentinel scenes: the pipeline composite
+            # is a strip for six Holland fields in 2021 and 2023.
+            annual = ndvi_annual.load_annual_ndvi(base, path, year, geometry)
+            stats = ndvi_for_year(annual, year, geometry)
             for month_row in monthly_weather(path, year):
                 monthly_records.append(
                     {
