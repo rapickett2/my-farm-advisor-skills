@@ -633,12 +633,15 @@ Steele-Cooter Farms (Pemiscot Co., MO) and Coahoma (Coahoma Co., MS).
 **Findings (details in the supplementary document):** soils are the binding constraint on paper —
 organic matter averages 1.21 %, plant-available water 1.31 in — and `coahoma-ch-04` sits in its
 grower's bottom third in three of five seasons. After adjusting vigour for crop and year, no
-measured driver explains between-field differences (pooled n = 30: soil rho = −0.04, p = 0.84;
-slope −0.06; ponding 0.00). The zone test is null too: terrain position does not predict
-wet-vs-dry response (rho = −0.05 elevation, −0.04 TWI; both p > 0.5), and stays null after controlling for
-crop, even though crop matters on its own (soybeans +0.095 wet-minus-dry NDVI, cotton −0.006). The dashboard reports those
-results instead of inventing a driver, and uses persistence — not a single season — to pick the
-fields worth walking.
+measured driver explains between-field differences (pooled n = 30: soil rho = −0.06, p = 0.75;
+slope −0.08; ponding 0.01). The zone test is null in the all-season mean: terrain position does not
+predict wet-vs-dry response (rho = −0.04 elevation, −0.10 TWI; p = 0.61 / 0.17), and stays near zero
+after controlling for crop (elevation −0.04, TWI −0.11), even though crop matters on its own (soybeans
++0.080 wet-minus-dry NDVI, corn +0.006, cotton −0.002). In the Jun–Jul peak-canopy window the
+crop-controlled correlation becomes significant in both schemes (elevation +0.17, p = 0.036; TWI −0.19,
+p = 0.017), consistently pointing to wetter positions losing ground in wet years — a small,
+window-dependent signal. The dashboard reports those results instead of inventing a driver, and uses
+persistence — not a single season — to pick the fields worth walking.
 
 > Note: annual NDVI is rebuilt from full-coverage Sentinel scenes (`src/ndvi_annual.py`), because
 > the pipeline composite is a 5 × 54 strip for six Holland fields in 2021 and 2023. That fix moved
@@ -657,6 +660,7 @@ cd my-farm-advisor/dashboard/grower-intelligence-dashboard
 "$V" src/build_zones.py                          # elevation and TWI zones
 "$V" src/build_zone_response.py                  # wet/dry response per zone
 "$V" src/render_dashboard.py                     # index.html + grower page + zone page per grower
+"$V" src/diagnose_dashboard.py                   # layer checks + window comparison -> diagnostics.md
 "$V" src/smoke_dashboard.py                      # end-to-end check
 ```
 
@@ -667,7 +671,7 @@ repository. The committed `examples/` images are screenshots of that output.
 **Known limitations:**
 - NASA POWER is one grid cell per farm, so rainfall and dry spells are identical across a
   grower's fields and cannot explain differences between them; the page states this.
-- Between-field NDVI differences are small (within-grower SD 0.014–0.021) and unexplained;
+- Between-field NDVI differences are small (within-grower SD 0.012–0.017) and unexplained;
   field-level prescriptions are not supported by this data.
 - Zone classification requires complete separation between two wet and two dry years, so most
   zones stay unclassified; the null zone result rules out a strong terrain effect, not a subtle one.

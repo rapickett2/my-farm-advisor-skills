@@ -30,7 +30,7 @@ from rasterio.mask import mask as rio_mask
 from shapely.geometry import shape
 
 SCHEMES = ("elevation", "twi")
-DELTA_THRESHOLD = 0.02      # NDVI units; field-level SD is 0.016-0.034
+DELTA_THRESHOLD = 0.02      # NDVI units; field-level SD is 0.012-0.013
 MIN_ZONE_YEARS = 4
 WET_YEARS = 2
 DRY_YEARS = 2
@@ -232,7 +232,7 @@ def main() -> int:
     response.to_csv(out_dir / "zone_response.csv", index=False)
 
     stats = summarise(response, fields)
-    stats["crop_response"] = crop_response(data_dir)
+    stats["crop_response"] = crop_response(data_dir, year_frame)
     (out_dir / "zone_stats.json").write_text(json.dumps(stats, indent=2))
     print(f"zone-year rows: {len(year_frame)}; zones: {len(response)}")
     print(f"all fields: rho(elevation)={stats['schemes']['elevation']['rho_terrain_vs_delta']}, "
@@ -240,22 +240,32 @@ def main() -> int:
     return 0
 
 
-def crop_response(data_dir: Path) -> list[dict]:
+def crop_response(data_dir: Path, year_frame: pd.DataFrame | None = None) -> list[dict]:
     """Same-field, same-crop wet-minus-dry NDVI contrast per crop.
 
     Isolates the crop-moisture idea from terrain: for every field grown to one
     crop in both a wet and a dry season, compare its centred NDVI anomaly.
+    Field means come from the window actually sampled (``year_frame``), so a
+    Jun-Jul run does not silently report full-season crop numbers.
     """
     path = data_dir / "field_season_metrics.csv"
     if not path.exists():
         return []
     season = pd.read_csv(path)
     season = season[~season["is_fallow"].fillna(False)].copy()
+    if year_frame is not None and not year_frame.empty:
+        means = year_frame.groupby(["field_slug", "year"])["field_ndvi_mean"].first().reset_index()
+        season = season.drop(columns=["ndvi_mean"]).merge(means, on=["field_slug", "year"], how="inner")
+        ndvi_col = "field_ndvi_mean"
+    else:
+        ndvi_col = "ndvi_mean"
+    if season.empty:
+        return []
     state = season["grower_slug"].map({"wrightland-brothers": "AR", "steele-cooter-farms": "MO", "coahoma": "MS"})
     season["state"] = state
     wet = {"AR": {2024, 2025}, "MO": {2024, 2025}, "MS": {2021, 2025}}
     dry = {"AR": {2022, 2023}, "MO": {2022, 2023}, "MS": {2022, 2023}}
-    season["anomaly"] = season["ndvi_mean"] - season.groupby("field_slug")["ndvi_mean"].transform("mean")
+    season["anomaly"] = season[ndvi_col] - season.groupby("field_slug")[ndvi_col].transform("mean")
     season["is_wet"] = [year in wet.get(st, set()) for year, st in zip(season["year"], season["state"])]
     season["is_dry"] = [year in dry.get(st, set()) for year, st in zip(season["year"], season["state"])]
 

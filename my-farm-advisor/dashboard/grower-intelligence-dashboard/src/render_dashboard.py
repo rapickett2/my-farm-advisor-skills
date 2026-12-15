@@ -757,25 +757,31 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
   <div class="note"><b>Zones in this grower:</b> {class_text}. A zone is only given a class when every wet-year
   anomaly sits on one side of every dry-year anomaly and the difference clears 0.02 NDVI, so most zones stay
   unclassified — with five seasons that is the honest outcome, not a failure of the method.</div>
-  <div class="note warn"><b>Hypothesis not supported field-wide.</b> Across all 30 fields the rank correlation
-  between terrain position and wet-minus-dry response is {rho_elev} for elevation zones (p = {p_elev}) and
-  {rho_twi} for TWI zones (p = {p_twi}). Rotations here line up with wetness (corn in the dry years, cotton in
-  the wet ones), so the table also shows a crop-controlled version that only compares years growing the same crop;
-  it is null too. Pivot fields show a negative elevation correlation that the TWI scheme does not reproduce and
-  that flips sign in one of the four fields; treat it as a reason to inspect those fields, not as a finding.</div>
-  <div class="note"><b>Crop moisture response (same field, same crop):</b> soybeans gain most in wet years,
-  cotton is flat, corn is weakly positive on only five fields. That is the crop effect the zone test has to
-  separate out.</div>
+  <div class="note warn"><b>Hypothesis not supported in the all-season mean.</b> Across all 30 fields the rank
+  correlation between terrain position and wet-minus-dry response is {rho_elev} for elevation zones (p = {p_elev})
+  and {rho_twi} for TWI zones (p = {p_twi}); the crop-controlled version is also near zero ({rho_elev_cc} / {rho_twi_cc}).
+  Rotations here line up with wetness (corn and soybean in the dry years, cotton in the wet ones), so the table
+  also shows a crop-controlled version that only compares years growing the same crop. One pivot field,
+  <code>holland-ho-06</code>, shows a consistent crop-controlled position signal in both schemes (elevation +0.63,
+  TWI −0.60, both p = 0.02); the other three pivots disagree, so inspect that field rather than generalise. The
+  Jun–Jul peak-canopy rerun (see diagnostics.md) does detect a small effect — crop-controlled elevation +0.17,
+  p = 0.036; TWI −0.19, p = 0.017 — wetter positions lose ground in wet years — so the terrain signal is
+  window-dependent, not absent.</div>
+  <div class="note"><b>Crop moisture response (same field, same crop):</b> soybeans gain most in wet years
+  (+0.080 NDVI, 12 fields), while corn (+0.006) and cotton (−0.002) are near flat. That is the crop effect the
+  zone test has to separate out.</div>
   {crop_table}
   {irrigation_table}
   <div class="note"><b>Irrigation and elevation vintage.</b> Pivot fields are lc-07, lc-08, ho-06 and ch-03;
-  lc-05 is precision leveled and the rest are non-pivot. The pivot elevation result (crop-controlled +0.37) is
-  carried by one field, <code>holland-ho-06</code> (+0.86); the other three pivots do not agree. The single
-  precision-leveled field (lc-05) has the lowest stress index in the programme (6.2), which fits better
-  uniformity after grading — but it is one field, so it is context, not evidence. Elevation itself is not a single vintage — Arkansas uses 2026 state
-  lidar (after these NDVI years), Missouri 2014 3DEP and Mississippi 2018 — and 2011→2026 lidar change on the
-  Arkansas fields shows 0.1–14.6 % of area changed (lc-03 14.6 %, lc-09 10.9 %). Excluding those two graded
-  fields keeps the Wrightland negative (rho −0.48, p 0.002), so grading does not explain it.</div>
+  lc-05 is precision leveled and the rest are non-pivot. Non-pivot zones show no crop-controlled signal
+  (elevation −0.11, TWI −0.04); across the four pivot fields the aggregate is weak and mixed (elevation +0.19,
+  p = 0.30; TWI −0.28, p = 0.08) and rests on <code>holland-ho-06</code> (+0.63 / −0.60, crop-controlled), with
+  the other three agreeing only weakly. The single precision-leveled field (lc-05) has the lowest stress index
+  in the programme (6.2), which fits better uniformity after grading — but it is one field, so it is context,
+  not evidence. Elevation itself is not a single vintage — Arkansas uses 2026 state lidar (after these NDVI
+  years), Missouri 2014 3DEP and Mississippi 2018 — and 2011→2026 lidar change on the Arkansas fields shows
+  0.1–14.6 % of area changed (lc-03 14.6 %, lc-09 10.9 %). Excluding those two graded fields keeps the
+  Wrightland negative (rho −0.48, p = 0.002), so grading does not explain it.</div>
   {pivot_table}
 </section>
 
@@ -788,6 +794,8 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
         p_elev=elevation_stats.get("p", 0.0),
         rho_twi=twi_stats.get("rho_terrain_vs_delta", 0.0),
         p_twi=twi_stats.get("p", 0.0),
+        rho_elev_cc=elevation_stats.get("rho_terrain_vs_delta_crop_controlled", 0.0) or 0.0,
+        rho_twi_cc=twi_stats.get("rho_terrain_vs_delta_crop_controlled", 0.0) or 0.0,
         pivot_table=pivot_table,
         crop_table=crop_table,
         irrigation_table=irrigation_table,
@@ -902,7 +910,7 @@ def render_grower(grower: str, data: dict) -> str:
     p_soil = pooled["vigour_vs_soil"]["p"]
     pooled_text = (
         f"Across all 30 fields, vigour against soil health gives rho = {rho_soil:.2f}"
-        f" (p = {p_soil:.2f}), so soil does not separate these fields at this resolution."
+        f" (p = {p_soil:.2f}), so the soil score does not separate these fields at this resolution."
         if rho_soil is not None and p_soil is not None and p_soil > 0.05
         else f"Across all 30 fields, vigour against soil health gives rho = "
         f"{rho_soil:.2f} (p = {p_soil:.2f})."
@@ -932,6 +940,8 @@ def render_grower(grower: str, data: dict) -> str:
     }
 
     zone_section = render_zone_summary(grower, zone_stats, zone_response) if has_zones else ""
+    sd_series = data["metrics"].groupby("grower_slug")["ndvi_adjusted"].std()
+    sd_low, sd_high = float(sd_series.min()), float(sd_series.max())
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1015,10 +1025,14 @@ def render_grower(grower: str, data: dict) -> str:
       <p><b>{insights['highest_vigour']['field_slug']}</b> ({insights['highest_vigour']['crop']}) leads at
       {insights['highest_vigour']['ndvi']:.3f} adjusted vigour. Its management is the benchmark for the rest.</p>
     </div>
-    <div class="insight"><h3>What the numbers cannot say</h3>
-      <p>Within a grower, field-to-field NDVI differs by a standard deviation of only 0.016–0.034, and soil,
-      terrain and rainfall explain essentially none of it (all |rho| &lt; 0.14, p &gt; 0.4). Treat field-level
-      prescriptions as weak; within-field zones and drainage are better supported.</p>
+    <div class="insight"><h3>What the numbers can and cannot say</h3>
+      <p>Within a grower, field-to-field crop-year-adjusted NDVI has an SD of only {sd_low:.3f}–{sd_high:.3f},
+      and soil, terrain and rainfall explain essentially none of it (all |rho| &lt; 0.14, p &gt; 0.4). That is a
+      limit of what this comparison can detect — not a claim that these do not drive yield. Soil, terrain and
+      rainfall are well-established yield drivers; here rainfall is one grid cell per farm (no field-to-field
+      contrast), the soil score is a county map-unit summary, relief is under ~10 ft, yield itself is not
+      measured, and five seasons of NDVI is a small sample. Treat field-level prescriptions from this page as
+      weak; walk the stressed fields and use within-field zones and drainage as the better-supported levers.</p>
     </div>
   </div>
 </section>

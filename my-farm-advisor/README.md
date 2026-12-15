@@ -314,6 +314,7 @@ cd dashboard/grower-intelligence-dashboard
 "$V" src/build_zones.py                # elevation and TWI zones
 "$V" src/build_zone_response.py        # zone wet/dry response and scheme comparison
 "$V" src/render_dashboard.py           # index.html plus one page per grower
+"$V" src/diagnose_dashboard.py         # data checks + full-season vs Jun-Jul comparison
 "$V" src/smoke_dashboard.py            # end-to-end check in a temp directory
 ```
 

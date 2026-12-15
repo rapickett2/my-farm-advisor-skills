@@ -34,21 +34,22 @@ From this skill directory (`my-farm-advisor/dashboard/grower-intelligence-dashbo
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
 
-# 1. Integrated metrics -> tables, geojson, insights (all growers by default)
+# 1. Annual NDVI from full-coverage scenes (cached; needed by steps 2, 4 and 5)
+"$V" src/ndvi_annual.py
+
+# 2. Integrated metrics -> tables, geojson, insights (all growers by default)
 "$V" src/build_dashboard_data.py
 "$V" src/build_dashboard_data.py --grower wrightland-brothers   # one grower
-
-# 2. Annual NDVI from full-coverage scenes (cached; needed by steps 1, 3 and 4)
-"$V" src/ndvi_annual.py
 
 # 3. Zones, then zone wet/dry response
 "$V" src/build_zones.py
 "$V" src/build_zone_response.py
 
-# 4. HTML dashboards + index
+# 4. HTML dashboards + index (grower pages + zone detail pages per grower)
 "$V" src/render_dashboard.py
 
-# 5. End-to-end check in a temp directory (does not touch the runtime tables)
+# 5. Diagnostics + end-to-end check (neither touches the runtime tables)
+"$V" src/diagnose_dashboard.py      # writes diagnostics.md / diagnostics.json
 "$V" src/smoke_dashboard.py
 ```
 
@@ -66,6 +67,7 @@ Outputs land in `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/`:
 | `zones/zones_elevation.geojson`, `zones/zones_twi.geojson` | terrain-band × soil-class zones |
 | `zones/zone_year_ndvi.csv`, `zones/zone_response.csv` | zone × year NDVI and wet/dry response per zone |
 | `zones/zone_stats.json` | scheme comparison, crop response and irrigation split |
+| `diagnostics.md`, `diagnostics.json` | last diagnostic run: layer checks, stats limits, window comparison |
 | `index.html`, `<grower>_dashboard.html` | the dashboard itself (6 charts) |
 | `<grower>_zones.html` | full zone analysis behind section 7 (map, scatter, four tables) |
 
@@ -148,6 +150,14 @@ Rebuilding changes the numbers
 four "persistent underperformer" labels that the broken composites had produced — treat the
 earlier figures as superseded.
 
+**Scene-query cap (fixed).** `search_features` in `download_satellite_imagery.py` asked for
+`limit=72` STAC items, and Planetary Computer returns them newest-first. A field that intersects
+four MGRS tiles has more than 120 qualifying items in a season, so 72 reached back only to early
+August: `holland-ho-01`–`ho-06` lost March–July in 2022 and 2023, and the three-tile fields
+`ho-07`–`ho-10` lost June–July. The limit is now 1000; after re-ingest and a rebuild of both
+windows every field-year covers March–November (at least 8 months), and `diagnose_dashboard.py`
+checks manifest month coverage so a truncated query cannot hide behind an existing file.
+
 ### Zone wet/dry response (section 7)
 
 `build_zones.py` intersects a within-field terrain tercile with a soil class (drainage × clay
@@ -162,27 +172,29 @@ grower:
 - **stable-high / stable-low** — consistent offset, |Δ| < 0.02
 - **unclassified** — fails the separation test
 
-**Result in this runtime:** 26.9 % (elevation) and 30.5 % (TWI) of zones classify. The rank
-correlation between terrain position and Δ is −0.05 (p = 0.51) and −0.04 (p = 0.59) — no
-field-wide support for "low zones lose in wet years, high zones lose in dry years" (the
-hypothesis expects a *positive* rho; both signs are negative). Pivot fields give a negative
-elevation correlation (−0.31, p = 0.08) that the TWI scheme does not reproduce (+0.15) and that
-flips sign in one of four fields; treat it as a reason to inspect, not a finding.
+**Result in this runtime:** 25.1 % (elevation) and 29.5 % (TWI) of zones classify. The rank
+correlation between terrain position and Δ is −0.04 (p = 0.61) and −0.10 (p = 0.17) — no
+field-wide support in the all-season mean for "low zones lose in wet years, high zones lose in
+dry years". Pivot fields give raw rho −0.20 (elevation, p = 0.27) and −0.08 (TWI, p = 0.64);
+crop-controlled per field only `holland-ho-06` is consistent (+0.63 elevation, −0.60 TWI, both
+p = 0.02) while the other three are small and disagree; treat it as a field to inspect.
 
 **Crop control.** Rotations here line up with wetness — in the dry years (2022–2023) corn and peanuts were
 common and cotton was not; in the wet years (2024–2025) cotton dominated. A raw wet-minus-dry contrast
 therefore mixes crop tolerance with moisture response. `build_zone_response.py` also computes a
 crop-controlled Δ: anomalies are centred within each field × crop pair and only years growing the same crop
-are compared. Across all fields it is still null (elevation rho 0.00, p = 0.96; TWI −0.07, p = 0.39), and
-the per-grower signs conflict (Coahoma +0.27 raw / +0.13 crop-controlled; Steele 0.00 / +0.26, p = 0.04;
-Wrightland −0.30, p = 0.015 / −0.38, p = 0.006). The strong negative at Wrightland is the opposite of the
-hypothesis, so the honest reading is "no consistent terrain effect", not a directional finding.
+are compared. Across all fields it stays near zero (elevation rho −0.04, p = 0.62; TWI −0.11, p = 0.15), and
+the per-grower signs disagree (Coahoma +0.27 raw / +0.13 crop-controlled; Steele +0.03 / +0.22
+elevation and −0.17 / −0.32 TWI, p = 0.01; Wrightland −0.30, p = 0.015 / −0.38, p = 0.006). The strong
+negative at Wrightland is the opposite of the hypothesis, so the honest reading for the all-season
+metric is "no consistent terrain effect", not a directional finding.
 
 **Irrigation and elevation vintage.** Irrigation is recorded as `pivot` (lc-07, lc-08, ho-06, ch-03),
-`precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (the other 25). Splitting by irrigation
-shows the pivot elevation result depends on one field: crop-controlled pivot rho is +0.37 (p = 0.04) but
-`holland-ho-06` alone gives +0.86, and the other three pivots disagree (`wrightland-lc-07` −0.27,
-`wrightland-lc-08` +0.20, `coahoma-ch-03` −0.14). The one precision-leveled field (lc-05) has the lowest
+`precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (the other 25). Non-pivot zones show no crop-controlled
+signal (elevation −0.11, TWI −0.04). Across the four pivot fields the aggregate is weak and mixed
+(crop-controlled elevation +0.19, p = 0.30; TWI −0.28, p = 0.08) and rests on `holland-ho-06` (+0.63 /
+−0.60), while `wrightland-lc-07` −0.27, `wrightland-lc-08` +0.20 and `coahoma-ch-03` −0.14 agree only
+weakly. The one precision-leveled field (lc-05) has the lowest
 stress index in the programme (6.2) and 0 % bottom-third seasons, consistent with more uniform water
 after grading — a single field, so context rather than evidence. Elevation also has no single vintage: Arkansas uses 2026 state lidar (after the
 NDVI years), Missouri 2014 3DEP and Mississippi 2018; 2011→2026 lidar change in Arkansas shows 0.1–14.6 %
@@ -190,18 +202,22 @@ of area changed (`wrightland-lc-03` 14.6 %, `lc-09` 10.9 %). Dropping those two 
 rather than weakens the Wrightland negative (rho −0.48, p = 0.002), so grading is not the cause.
 
 **Crop moisture response** (same field, same crop, wet minus dry NDVI; `zone_stats.json → crop_response`):
-soybeans +0.095 (12 fields, 83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields,
-55 %). So cotton does not benefit from wet years while soybean clearly does — the crop effect the zone
+soybeans +0.080 (12 fields, 83 % positive), corn +0.006 (5 fields, 60 %), cotton −0.002 (11 fields,
+45 %). So cotton does not benefit from wet years while soybean does — the crop effect the zone
 test has to separate out.
 
-**Peak-window check (Jun–Jul only):** because the all-months mean includes March bare soil and
-November senescence, the comparison was repeated on Jun–Jul scenes only
-(`ndvi_annual.py --months 6-7 --out-dir …/ndvi_annual_junjul`, then
-`build_zone_response.py --annual-dir … --out-dir …/zones_junjul`). Effect size roughly doubles
-(mean |Δ| 0.017 elevation, 0.023 TWI; classified 30 % / 37 %) but stays non-significant and
-keeps the same sign: rho −0.11 (p = 0.21) and −0.15 (p = 0.07). It also costs five Holland
-fields their 2022–2023 seasons — those years have no Jun–Jul scene — so the all-months baseline
-remains primary and Jun–Jul is reported as a sensitivity check.
+**Peak-window check (Jun–Jul only):** the all-months mean includes March bare soil and November
+senescence, and the per-field scene months varied until the ingest query was fixed (see below).
+The comparison was repeated on Jun–Jul scenes only (`ndvi_annual.py --months 6-7 --out-dir
+…/ndvi_annual_junjul`, then `build_zone_response.py --annual-dir … --out-dir …/zones_junjul`). On
+the repaired data (all 150 field-years) the effect roughly doubles (mean |Δ| 0.019 elevation,
+0.024 TWI; classified 42 % / 49 %) and the crop-controlled correlation becomes significant in
+both schemes: elevation +0.17 (p = 0.036), TWI −0.19 (p = 0.017). Both signs describe one
+gradient — higher elevation is drier and higher TWI is wetter, so wetter positions lose ground in
+wet years. It is a small peak-canopy effect, absent from the all-season mean; treat it as a
+reason to check drainage on wet zones in wet seasons, not a field-wide rule. The all-season
+metric stays primary because it is what the dashboard scores and because the crop response has
+the same sign in both windows (Jun–Jul: corn +0.053, soybean +0.037, cotton −0.023).
 
 ## Limitations (state these when presenting)
 
@@ -209,8 +225,8 @@ remains primary and Jun–Jul is reported as a sensitivity check.
   field in a grower shares one cell, so `precip_mean_in` and `dry_spell_days` are constant
   within a grower. The dashboard says so instead of implying field-level rain differences.
 - **Between-field NDVI differences are small**: within a grower the standard deviation of
-  season-mean NDVI is 0.014–0.021. Pooled correlations with soil, slope, ponding and
-  within-field CV are all non-significant in this runtime (|rho| < 0.12, p > 0.5); the dashboard
+  season-mean NDVI is 0.012–0.017. Pooled correlations with soil, slope, ponding and
+  within-field CV are all non-significant in this runtime (|rho| < 0.10, p > 0.6); the dashboard
   reports the coefficients rather than inventing a driver.
 - **Only one field persists as a bottom-third performer** (`coahoma-ch-04`, 3 of 5 seasons) on the
   rebuilt NDVI. Any single-season ranking is weak; check the persistence columns before acting.

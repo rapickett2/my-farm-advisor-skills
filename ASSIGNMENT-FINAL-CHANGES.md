@@ -105,7 +105,7 @@ years — is now usable for the zone analysis.
 
 - The claim "corn carries higher NDVI" was wrong (corn 0.361 vs soybean 0.367); rotation
   differences are documented with measured values instead.
-- "NDVI differs by 0.03–0.05" was replaced by the measured within-grower SD (0.014–0.021,
+- "NDVI differs by 0.03–0.05" was replaced by the measured within-grower SD (0.012–0.017,
   widest gap 0.14).
 
 ## Zone wet/dry response (added after the first submission pass)
@@ -118,22 +118,23 @@ every dry-year anomaly.
 
 | Scheme | Zones | Classified | Mean \|Δ\| | rho (terrain vs Δ) | p |
 | --- | --- | --- | --- | --- | --- |
-| Elevation | 171 | 27 % | 0.012 | −0.05 | 0.51 |
-| TWI | 190 | 31 % | 0.013 | −0.04 | 0.59 |
+| Elevation | 171 | 25 % | 0.011 | −0.04 | 0.61 |
+| TWI | 190 | 30 % | 0.012 | −0.10 | 0.17 |
 
-**The hypothesis is not supported field-wide** (low areas worse in wet years, high areas worse in
-dry years; note the hypothesis expects a positive rho and both are negative). Pivot fields give
-elevation rho −0.31 (p = 0.08) but TWI +0.15 (p = 0.36), and the per-field signs conflict, so the
-dashboard presents that as a reason to inspect those fields, not as a finding.
+**The hypothesis is not supported in the all-season mean** (low areas worse in wet years, high
+areas worse in dry years). Pivot fields give raw rho −0.20 (elevation, p = 0.27) and −0.08 (TWI,
+p = 0.64); crop-controlled, only `holland-ho-06` is consistent across schemes (+0.63 / −0.60, both
+p = 0.02) while the other three are small and disagree, so the dashboard presents that as a field
+to inspect, not a finding.
 
 **Crop control and crop moisture response.** Rotations line up with wetness (corn in dry years, cotton in
 wet years), so `build_zone_response.py` also computes a crop-controlled Δ — anomalies centred within each
-field × crop pair, comparing only same-crop years. Across all fields it stays null (elevation rho 0.00,
-p = 0.96; TWI −0.07, p = 0.39). Per grower the signs conflict: Coahoma +0.27/+0.13, Steele 0.00/+0.26
-(p = 0.04), Wrightland −0.30 (p = 0.015)/−0.38 (p = 0.006) — the last is significant but opposite the
-hypothesis. Crop moisture response (same field, same crop, wet minus dry NDVI): soybeans +0.095 (12 fields,
-83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields, 55 %). The dashboard now shows the
-crop-controlled column and the crop-response table.
+field × crop pair, comparing only same-crop years. Across all fields it stays near zero (elevation rho −0.04,
+p = 0.62; TWI −0.11, p = 0.15). Per grower the signs disagree: Coahoma +0.27/+0.13, Steele +0.03/+0.22
+elevation and −0.17/−0.32 TWI (p = 0.01), Wrightland −0.30 (p = 0.015)/−0.38 (p = 0.006) — the last is
+significant but opposite the hypothesis. Crop moisture response (same field, same crop, wet minus dry
+NDVI): soybeans +0.080 (12 fields, 83 % positive), corn +0.006 (5 fields, 60 %), cotton −0.002 (11 fields,
+45 %). The dashboard now shows the crop-controlled column and the crop-response table.
 
 **Section 7 trimmed to a summary + linked zone page.** The grower dashboard had grown to eight
 full sections; section 7 now carries the two-sentence verdict and the crop line and links to
@@ -141,19 +142,26 @@ full sections; section 7 now carries the two-sentence verdict and the crop line 
 tables. Grower page is 6 charts (~4.7 MB), zone page 2 charts (~5.1 MB). Smoke asserts both pages.
 
 **Irrigation and elevation vintage.** Irrigation metadata now distinguishes `pivot` (lc-07, lc-08, ho-06,
-ch-03), `precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (25 fields). Splitting by
-irrigation shows the pivot elevation result
-(crop-controlled +0.37, p = 0.04) is carried by `holland-ho-06` alone (+0.86); the other three pivots
-disagree. Elevation vintage varies by state (AR 2026 lidar after the NDVI years, MO 2014 3DEP, MS 2018)
+ch-03), `precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (25 fields). Non-pivot zones show no
+crop-controlled signal (elevation −0.11, TWI −0.04); across the four pivots the aggregate is weak and mixed
+(elevation +0.19, p = 0.30; TWI −0.28, p = 0.08) and rests on `holland-ho-06` (+0.63 / −0.60), while the
+other three agree only weakly. Elevation vintage varies by state (AR 2026 lidar after the NDVI years, MO 2014 3DEP, MS 2018)
 and Arkansas 2011→2026 change is 0.1–14.6 % of area; dropping the two graded fields (`lc-03`, `lc-09`)
 strengthens the Wrightland negative (rho −0.48, p = 0.002), so grading does not explain it. Both are now
 on the page and in `zone_stats.json → by_irrigation`.
 
-**Peak-window sensitivity (Jun–Jul only).** Re-run on Jun–Jul scenes only
-(`ndvi_annual.py --months 6-7`): mean |Δ| rises to 0.017 (elevation) and 0.023 (TWI), classified
-30 % / 37 %, but rho stays negative and non-significant (−0.11, p = 0.21; −0.15, p = 0.07). Five
-Holland fields have no Jun–Jul scene in 2022–2023 (the same fields with truncated composites),
-so the all-months baseline stays primary.
+**Peak-window check (Jun–Jul only), after fixing the STAC query cap.** `search_features` asked for
+`limit=72` items and Planetary Computer returns them newest-first; four-tile fields have >120
+qualifying items a season, so the query reached back only to August for `holland-ho-01`–`ho-06`
+(losing March–July 2022–2023) and to June for the three-tile `ho-07`–`ho-10`. The limit is now
+1000; after re-ingest and rebuilding both windows all 150 field-years cover March–November (≥8
+months) and `diagnose_dashboard.py` checks manifest month coverage. On the repaired data Jun–Jul
+gives mean |Δ| 0.019 (elevation) / 0.024 (TWI), classified 42 % / 49 %, with crop-controlled
+correlation elevation +0.17 (p = 0.036) and TWI −0.19 (p = 0.017) — both signs describing the same
+gradient (higher elevation = drier, higher TWI = wetter): wetter positions lose ground in wet years.
+It is a small peak-canopy effect, absent from the all-season mean, so the all-season metric stays
+primary and this is reported as window-dependent. Jun–Jul crop response: corn +0.053 (5 fields,
+100 % positive), soybean +0.037 (12, 67 %), cotton −0.023 (11, 36 %).
 
 Zone geometry is cleaned before writing: fragments under 0.25 acres are dropped and ring
 coordinates simplified, so each zone is one polygon — without that the TWI scheme produced over
@@ -164,15 +172,16 @@ coordinates simplified, so each zone is one polygon — without that the TWI sch
 | Grower | Fields | Acres | Soil health | Stress | Season NDVI |
 | --- | --- | --- | --- | --- | --- |
 | Wrightland Brothers (AR) | 10 | 911.0 | 39.8 | 35.4 | 0.34 |
-| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 36.9 | 0.34 |
+| Steele-Cooter Farms (MO) | 10 | 519.7 | 48.9 | 41.4 | 0.34 |
 | Coahoma (MS) | 10 | 708.6 | 43.6 | 36.0 | 0.31 |
 
 - Persistent underperformer (bottom third in 3 of 5 seasons): `coahoma-ch-04`.
 - Most stressed per grower: `wrightland-lc-09` (62.3), `holland-ho-04` (67.1),
   `coahoma-ch-02` (51.1).
-- Pooled drivers (n = 30, grower-centred): soil rho −0.04 (p 0.84), within-field CV 0.11
-  (p 0.55), slope −0.06 (p 0.75), ponding 0.00 (p 0.99).
-- Zone response: elevation rho −0.05 (p 0.51), TWI rho −0.04 (p 0.59) — null.
+- Pooled drivers (n = 30, grower-centred): soil rho −0.06 (p 0.75), within-field CV 0.03
+  (p 0.87), slope −0.08 (p 0.68), ponding 0.01 (p 0.95).
+- Zone response (all-season): elevation rho −0.04 (p 0.61), TWI rho −0.10 (p 0.17) — null.
+  Jun–Jul peak window, crop-controlled: elevation +0.17 (p 0.036), TWI −0.19 (p 0.017).
 
 ## Validation
 

@@ -70,7 +70,7 @@ CONSERVATION_WEIGHTS = {
 }
 
 # A correlation weaker than this, or with fewer than 8 paired fields, is
-# reported as "no clear driver" rather than dressed up as a finding.
+# reported as "no clear field-level driver" rather than dressed up as a finding.
 MIN_ABS_RHO = 0.30
 MIN_PAIRED_FIELDS = 8
 
@@ -245,7 +245,7 @@ def attribution(fields: pd.DataFrame) -> dict:
     as an inverse relationship rather than relabelled as a driver, because that
     usually means the metric is missing whatever actually limits the field.
 
-    Returns "no clear driver" when nothing clears MIN_ABS_RHO or when a driver
+    Returns "no clear field-level driver" when nothing clears MIN_ABS_RHO or when a driver
     has no variance across the grower's fields.
     """
     series = {
@@ -269,15 +269,15 @@ def attribution(fields: pd.DataFrame) -> dict:
         "notes": notes,
     }
     if not usable:
-        return {**payload, "label": "no clear driver", "detail": "Nothing varies enough inside this grower to name a driver."}
+        return {**payload, "label": "no clear field-level driver", "detail": "Field-level inputs do not vary enough inside this grower to test a driver; this is a detection limit, not evidence that they do not matter."}
 
     best = max(usable, key=lambda name: abs(usable[name]))
     rho = usable[best]
     if abs(rho) < MIN_ABS_RHO:
         return {
             **payload,
-            "label": "no clear driver",
-            "detail": "Vigour does not track soil capacity or seasonal water strongly enough to name a driver.",
+            "label": "no clear field-level driver",
+            "detail": "Vigour does not track the soil score or seasonal water strongly enough to name a driver at field level in this sample; this is a detection limit, not evidence that soil, terrain or rainfall do not drive yield.",
         }
     if rho * expected_sign[best] > 0:
         labels = {
