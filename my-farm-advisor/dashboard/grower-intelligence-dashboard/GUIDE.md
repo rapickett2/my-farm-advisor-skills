@@ -65,10 +65,12 @@ Outputs land in `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/`:
 | `ndvi_annual/<field>_<year>_ndvi.tif` | season-mean NDVI rebuilt from full-coverage Sentinel scenes |
 | `zones/zones_elevation.geojson`, `zones/zones_twi.geojson` | terrain-band × soil-class zones |
 | `zones/zone_year_ndvi.csv`, `zones/zone_response.csv` | zone × year NDVI and wet/dry response per zone |
-| `zones/zone_stats.json` | scheme comparison and pivot-field case study |
-| `index.html`, `<grower>_dashboard.html` | the dashboard itself |
+| `zones/zone_stats.json` | scheme comparison, crop response and irrigation split |
+| `index.html`, `<grower>_dashboard.html` | the dashboard itself (6 charts) |
+| `<grower>_zones.html` | full zone analysis behind section 7 (map, scatter, four tables) |
 
-The HTML is self-contained (about 4.9 MB per grower page because Plotly.js is inlined).
+The HTML is self-contained (about 4.7 MB per grower page and 5.1 MB per zone page because
+Plotly.js is inlined).
 Open it directly in a browser, or serve the directory:
 
 ```bash
@@ -84,7 +86,10 @@ Open it directly in a browser, or serve the directory:
 4. **Season** — monthly rainfall by year, season totals and GDD.
 5. **Soil components** — heatmap of the seven sub-scores behind each soil health total.
 6. **Conservation priority** — soil deficit, erosion rating and ponding-prone share.
-7. **Actions** — fields above the stress threshold, most stressed, highest vigour, and an
+7. **Zone response summary** — the field-wide null in two sentences, linking to
+   `<grower>_zones.html`. The zone map, scatter, scheme/crop/irrigation tables live there so the
+   grower page stays readable.
+8. **Actions** — fields above the stress threshold, most stressed, highest vigour, and an
    explicit note on what the data cannot support.
 
 ## Metric definitions

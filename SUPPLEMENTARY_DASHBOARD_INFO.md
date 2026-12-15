@@ -65,7 +65,8 @@ One page per grower plus `index.html`. Each page has seven sections:
 4. **Season** — monthly growing-season rainfall by year, season totals and GDD.
 5. **Soil components** — heatmap of the seven sub-scores behind each soil health total.
 6. **Conservation priority** — soil-health deficit, erosion rating and ponding-prone share.
-7. **Zone response** — soil × terrain zones classified on wet-year vs dry-year behaviour, with a
+7. **Zone response** (summary on the grower page; the map, scatter and four tables are on
+   `<grower>_zones.html`, linked from the section) — soil × terrain zones classified on wet-year vs dry-year behaviour, with a
    scheme toggle (elevation vs TWI), a terrain-position scatter, a scheme comparison and the
    pivot-field case study.
 8. **Actions** — fields above the stress threshold, the most stressed and highest-vigour

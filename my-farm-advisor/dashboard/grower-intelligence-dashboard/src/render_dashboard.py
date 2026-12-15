@@ -794,6 +794,79 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
     )
 
 
+def render_zone_summary(grower: str, zone_stats: dict, zone_response) -> str:
+    """Compact section 7 on the grower page; full analysis is a linked page."""
+    schemes = zone_stats.get("schemes") or {}
+    elevation = schemes.get("elevation") or {}
+    twi = schemes.get("twi") or {}
+    crop_rows = {row["crop"]: row for row in (zone_stats.get("crop_response") or [])}
+    soybean = crop_rows.get("Soybeans", {})
+    cotton = crop_rows.get("Cotton", {})
+    crop_text = ""
+    if soybean and cotton:
+        crop_text = (
+            " Crops respond on their own: soybeans gain {:.3f} NDVI in wet years, cotton {:+.3f}.".format(
+                soybean["mean_wet_minus_dry"], cotton["mean_wet_minus_dry"]
+            )
+        )
+    return """<section>
+  <h2>7 · Do low zones fare worse in wet years?</h2>
+  <p class="lead">Each field is split into soil &times; terrain zones (elevation or TWI tercile &times; soil class) and
+  followed across the two wettest and two driest seasons, with every zone-year expressed as an anomaly against its own
+  field mean so crop and season are removed before comparison.</p>
+  <div class="note warn"><b>Not supported field-wide.</b> Rank correlation between terrain position and wet-minus-dry
+  response is {rho_e:.2f} for elevation zones (p = {p_e:.2f}) and {rho_t:.2f} for TWI zones (p = {p_t:.2f}); it stays
+  null after controlling for crop ({rho_ec:.2f} / {rho_tc:.2f}). {crop_text}</div>
+  <p><a href="{grower}_zones.html"><b>Open the full zone analysis</b> &mdash; zone maps, scheme comparison, crop
+  response and irrigation split &rarr;</a></p>
+</section>
+
+""".format(
+        rho_e=elevation.get("rho_terrain_vs_delta", 0.0),
+        p_e=elevation.get("p", 0.0),
+        rho_t=twi.get("rho_terrain_vs_delta", 0.0),
+        p_t=twi.get("p", 0.0),
+        rho_ec=elevation.get("rho_terrain_vs_delta_crop_controlled", 0.0) or 0.0,
+        rho_tc=twi.get("rho_terrain_vs_delta_crop_controlled", 0.0) or 0.0,
+        crop_text=crop_text,
+        grower=grower,
+    )
+
+
+def render_zone_page(grower: str, data: dict) -> str:
+    """Standalone zone analysis page for one grower."""
+    zone_response = data["zone_response"]
+    zone_stats = data.get("zone_stats") or {}
+    display = data["metrics"].loc[data["metrics"]["grower_slug"] == grower, "grower_display"].iloc[0]
+    figures = {
+        "zone_map": fig_zone_map(data.get("zones_by_scheme", {}), grower, 0),
+        "zone_scatter": fig_zone_scatter(zone_response[zone_response["grower_slug"] == grower]),
+    }
+    divs = {
+        name: pio.to_html(figure, include_plotlyjs=False, full_html=False, config={"displayModeBar": False})
+        for name, figure in figures.items()
+    }
+    section = render_zone_section(zone_response, zone_stats, grower, divs)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{display} — Zone response</title>
+<script>{PLOTLY_JS}</script>
+<style>{PAGE_CSS}</style></head>
+<body><div class="wrap">
+<header class="hero">
+  <h1>{display} — Zone response</h1>
+  <p>Full detail behind section 7: soil &times; terrain zones followed across wet and dry seasons, with scheme,
+  crop and irrigation comparisons.</p>
+  <div class="meta"><a href="{grower}_dashboard.html" style="color:#c8d6cb">&larr; Back to the grower dashboard</a>
+  &nbsp;·&nbsp; <a href="index.html" style="color:#c8d6cb">All growers</a></div>
+</header>
+{section}
+<footer>Metric definitions and limitations: <code>GUIDE.md</code> in
+<code>my-farm-advisor/dashboard/grower-intelligence-dashboard</code>. Scores are comparative, not absolute.</footer>
+</div></body></html>"""
+
+
 def render_grower(grower: str, data: dict) -> str:
     metrics = data["metrics"]
     group = metrics[metrics["grower_slug"] == grower].copy()
@@ -852,15 +925,13 @@ def render_grower(grower: str, data: dict) -> str:
         "soil": fig_soil_heatmap(group),
         "conservation": fig_conservation(group),
     }
-    if has_zones:
-        figures["zone_map"] = fig_zone_map(data.get("zones_by_scheme", {}), grower, 0)
-        figures["zone_scatter"] = fig_zone_scatter(zone_response[zone_response["grower_slug"] == grower])
+
     divs = {
         name: pio.to_html(figure, include_plotlyjs=False, full_html=False, config={"displayModeBar": False})
         for name, figure in figures.items()
     }
 
-    zone_section = render_zone_section(zone_response, zone_stats, grower, divs) if has_zones else ""
+    zone_section = render_zone_summary(grower, zone_stats, zone_response) if has_zones else ""
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1038,6 +1109,11 @@ def main() -> int:
         path = out_dir / f"{grower}_dashboard.html"
         path.write_text(html, encoding="utf-8")
         written.append(path)
+    if data.get("zone_response") is not None and not data["zone_response"].empty:
+        for grower in metrics["grower_slug"].unique():
+            page = out_dir / f"{grower}_zones.html"
+            page.write_text(render_zone_page(grower, data), encoding="utf-8")
+            written.append(page)
     index_path = out_dir / "index.html"
     index_path.write_text(render_index(data), encoding="utf-8")
     written.append(index_path)

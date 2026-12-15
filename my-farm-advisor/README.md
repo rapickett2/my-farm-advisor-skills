@@ -318,7 +318,7 @@ cd dashboard/grower-intelligence-dashboard
 ```
 
 Outputs are written to `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/` (`index.html`,
-`<grower>_dashboard.html`, `field_metrics.csv`, `field_season_metrics.csv`, `weather_monthly.csv`,
+`<grower>_dashboard.html`, `<grower>_zones.html`, `field_metrics.csv`, `field_season_metrics.csv`, `weather_monthly.csv`,
 `dashboard_fields.geojson`, `insights.json`, `zones/`, `ndvi_annual/`). Nothing is committed to the
 repository except three screenshots in `examples/`. Metric definitions and limitations are in the
 [GUIDE](dashboard/grower-intelligence-dashboard/GUIDE.md); the written interpretation for the final project

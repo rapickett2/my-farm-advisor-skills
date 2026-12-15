@@ -135,6 +135,11 @@ hypothesis. Crop moisture response (same field, same crop, wet minus dry NDVI): 
 83 % positive), corn +0.026 (5 fields, 60 %), cotton −0.006 (11 fields, 55 %). The dashboard now shows the
 crop-controlled column and the crop-response table.
 
+**Section 7 trimmed to a summary + linked zone page.** The grower dashboard had grown to eight
+full sections; section 7 now carries the two-sentence verdict and the crop line and links to
+`<grower>_zones.html`, which holds the zone map, scatter and scheme / crop / pivot / irrigation
+tables. Grower page is 6 charts (~4.7 MB), zone page 2 charts (~5.1 MB). Smoke asserts both pages.
+
 **Irrigation and elevation vintage.** Irrigation metadata now distinguishes `pivot` (lc-07, lc-08, ho-06,
 ch-03), `precision_leveled` (lc-05, confirmed by the grower) and `non_pivot` (25 fields). Splitting by
 irrigation shows the pivot elevation result
