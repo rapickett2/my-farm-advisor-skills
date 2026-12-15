@@ -34,21 +34,24 @@ From this skill directory (`my-farm-advisor/dashboard/grower-intelligence-dashbo
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
 
-# 1. Annual NDVI from full-coverage scenes (cached; needed by steps 2, 4 and 5)
+# 1. Annual NDVI from full-coverage scenes (cached; needed by steps 3, 4 and 5)
 "$V" src/ndvi_annual.py
 
-# 2. Integrated metrics -> tables, geojson, insights (all growers by default)
+# 2. Terrain screen: leveled ground / irrigation fit from the DEM
+"$V" src/terrain_leveling.py        # writes terrain_leveling.csv
+
+# 3. Integrated metrics -> tables, geojson, insights (merges terrain_leveling.csv)
 "$V" src/build_dashboard_data.py
 "$V" src/build_dashboard_data.py --grower wrightland-brothers   # one grower
 
-# 3. Zones, then zone wet/dry response
+# 4. Zones, then zone wet/dry response
 "$V" src/build_zones.py
 "$V" src/build_zone_response.py
 
-# 4. HTML dashboards + index (grower pages + zone detail pages per grower)
+# 5. HTML dashboards + index (grower pages + zone detail pages per grower)
 "$V" src/render_dashboard.py
 
-# 5. Diagnostics + end-to-end check (neither touches the runtime tables)
+# 6. Diagnostics + end-to-end check (neither touches the runtime tables)
 "$V" src/diagnose_dashboard.py      # writes diagnostics.md / diagnostics.json
 "$V" src/smoke_dashboard.py
 ```
@@ -67,6 +70,7 @@ Outputs land in `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/`:
 | `zones/zones_elevation.geojson`, `zones/zones_twi.geojson` | terrain-band × soil-class zones |
 | `zones/zone_year_ndvi.csv`, `zones/zone_response.csv` | zone × year NDVI and wet/dry response per zone |
 | `zones/zone_stats.json` | scheme comparison, crop response and irrigation split |
+| `terrain_leveling.csv` | per field: relief ft, plane grade %, planarity RMSE ft, terrain_class (leveled / furrow / pivot / dryland screen) |
 | `diagnostics.md`, `diagnostics.json` | last diagnostic run: layer checks, stats limits, window comparison |
 | `index.html`, `<grower>_dashboard.html` | the dashboard itself (6 charts) |
 | `<grower>_zones.html` | full zone analysis behind section 7 (map, scatter, four tables) |
@@ -84,7 +88,8 @@ Open it directly in a browser, or serve the directory:
 1. **Stress ranking** — horizontal bars, coloured by soil health.
 2. **Vigour against soil** — crop-year-adjusted NDVI versus the soil score, sized by acres.
 3. **Map** — field polygons coloured by a selectable metric (soil health, stress, vigour,
-   years in the grower's bottom third).
+   years in the grower's bottom third), followed by the terrain screen table (leveled / furrow /
+   pivot / dryland fit from the DEM, with grade, planarity RMSE and relief).
 4. **Season** — monthly rainfall by year, season totals and GDD.
 5. **Soil components** — heatmap of the seven sub-scores behind each soil health total.
 6. **Conservation priority** — soil deficit, erosion rating and ponding-prone share.
@@ -220,6 +225,27 @@ metric stays primary because it is what the dashboard scores and because the cro
 the same sign in both windows (Jun–Jul: corn +0.053, soybean +0.037, cotton −0.023). The zone page
 shows the all-season vs Jun–Jul comparison as a table ("Peak-window check"), read from
 `zones_junjul/zone_stats.json` when present.
+
+### Terrain screen (leveling and irrigation fit)
+
+`terrain_leveling.py` resamples each field's clipped DEM to 10 m, fits a plane to the surface and
+records the plane's grade (%), the residual RMSE about the plane (how close the field is to a
+uniform grade) and p95−p5 relief. Classification (a terrain screen only — soil intake, water
+supply, field shape and cost decide the system):
+
+| Class | Rule |
+| --- | --- |
+| leveled (planar) | residual RMSE ≤ 0.25 ft (~3 in from a plane) |
+| furrow-suitable | grade 0.12–0.5 % and residual ≤ 0.85 ft |
+| pivot (flat, potholed) | grade < 0.12 % with larger residuals (poor furrow drainage) |
+| pivot/engineer review | grade 0.12–0.5 % but rough, or relief 5–10 ft |
+| dryland/earthworks | grade ≥ 0.8 % or relief ≥ 10 ft |
+
+Validation in this runtime: the grower-confirmed precision-leveled field (`wrightland-lc-05`,
+residual 0.088 ft) ranks **1st of 30** on planarity, and all four recorded pivots fall in a pivot
+class. Across fields, planarity and relief track within-field NDVI CV (rho +0.49 / +0.45,
+p = 0.01) but not mean vigour or stress (rho +0.06 / +0.14). Planarity is affected by DEM source
+(AR 0.5 m 2026 lidar; MO 2014 and MS 2018 1 m 3DEP), so read the ranking within a state.
 
 ## Limitations (state these when presenting)
 

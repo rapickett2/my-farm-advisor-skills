@@ -337,6 +337,14 @@ def build(base: Path, growers: list[str] | None, years: tuple[int, int] | None, 
     )
     field_frame = field_frame.merge(aggregates, on="field_slug", how="left")
 
+    # Terrain screen from the DEM (leveled ground / irrigation fit); written by
+    # terrain_leveling.py and merged when present.
+    leveling_path = out_dir / "terrain_leveling.csv"
+    if leveling_path.exists():
+        leveling = pd.read_csv(leveling_path)
+        keep = ["field_slug", "terrain_relief_ft", "plane_slope_pct", "plane_resid_rmse_ft", "terrain_class"]
+        field_frame = field_frame.merge(leveling[[c for c in keep if c in leveling.columns]], on="field_slug", how="left")
+
     # Crop-year-adjusted vigour: peer residual plus the overall mean NDVI. This
     # removes the rotation effect (corn vs double-crop soybean differ by ~0.08
     # in the same year) while keeping a readable NDVI-like scale.

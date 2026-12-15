@@ -647,7 +647,7 @@ def fig_zone_scatter(response: pd.DataFrame) -> go.Figure:
 
 
 
-def render_zone_section(zone_response, zone_stats: dict, grower: str, divs: dict, zone_stats_junjul: dict | None = None) -> str:
+def render_zone_section(zone_response, zone_stats: dict, grower: str, divs: dict, zone_stats_junjul: dict | None = None, terrain_by_field: dict | None = None) -> str:
     """Section 7: zone wet/dry response, scheme comparison and pivot case study."""
     grower_zones = zone_response[zone_response["grower_slug"] == grower].copy()
     if grower_zones.empty:
@@ -707,8 +707,9 @@ def render_zone_section(zone_response, zone_stats: dict, grower: str, divs: dict
         if field_slug not in set(grower_zones["field_slug"]):
             continue
         twi = twi_pivots.get(field_slug, {})
-        pivot_rows += "<tr><td>{}</td><td>{:.0f} ft</td><td>{}</td><td>{:.2f}</td><td>{:.2f}</td></tr>".format(
-            field_slug, detail["relief_ft"], detail["zones"], detail["rho"], twi.get("rho", float("nan"))
+        pivot_rows += "<tr><td>{}</td><td>{:.0f} ft</td><td>{}</td><td>{:.2f}</td><td>{:.2f}</td><td>{}</td></tr>".format(
+            field_slug, detail["relief_ft"], detail["zones"], detail["rho"], twi.get("rho", float("nan")),
+            (terrain_by_field or {}).get(field_slug, "&mdash;"),
         )
 
     irrigation_rows = []
@@ -767,7 +768,7 @@ def render_zone_section(zone_response, zone_stats: dict, grower: str, divs: dict
     if pivot_rows:
         pivot_table = (
             '<table class="data" style="margin-top: 12px;"><thead><tr><th>Pivot field</th><th>Relief</th>'
-            "<th>Zones</th><th>rho (elev)</th><th>rho (TWI)</th></tr></thead><tbody>"
+            "<th>Zones</th><th>rho (elev)</th><th>rho (TWI)</th><th>Terrain screen</th></tr></thead><tbody>"
             + pivot_rows
             + "</tbody></table>"
         )
@@ -886,7 +887,11 @@ def render_zone_page(grower: str, data: dict) -> str:
         name: pio.to_html(figure, include_plotlyjs=False, full_html=False, config={"displayModeBar": False})
         for name, figure in figures.items()
     }
-    section = render_zone_section(zone_response, zone_stats, grower, divs, data.get("zone_stats_junjul"))
+    terrain_by_field: dict = {}
+    grower_rows = data["metrics"][data["metrics"]["grower_slug"] == grower]
+    if "terrain_class" in grower_rows.columns:
+        terrain_by_field = dict(zip(grower_rows["field_slug"], grower_rows["terrain_class"]))
+    section = render_zone_section(zone_response, zone_stats, grower, divs, data.get("zone_stats_junjul"), terrain_by_field)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -975,6 +980,28 @@ def render_grower(grower: str, data: dict) -> str:
     sd_series = data["metrics"].groupby("grower_slug")["ndvi_adjusted"].std()
     sd_low, sd_high = float(sd_series.min()), float(sd_series.max())
 
+    terrain_table = ""
+    if "terrain_class" in group.columns:
+        terrain_rows = "".join(
+            f"<tr><td>{r['field_name']}</td><td>{r['terrain_class']}</td>"
+            f"<td>{r['plane_slope_pct']:.2f}</td><td>{r['plane_resid_rmse_ft']:.2f}</td>"
+            f"<td>{r['terrain_relief_ft']:.1f}</td><td>{r['irrigation']}</td></tr>"
+            for _, r in group.sort_values(["plane_resid_rmse_ft", "field_name"]).iterrows()
+        )
+        terrain_table = (
+            '<h3 style="margin-top: 22px;">Terrain screen from the DEM: leveling and irrigation fit</h3>'
+            '<table class="data" style="margin-top: 8px;"><thead><tr><th>Field</th><th>Terrain class</th>'
+            '<th>Grade %</th><th>Planarity RMSE ft</th><th>Relief ft</th><th>Recorded irrigation</th></tr></thead>'
+            "<tbody>" + terrain_rows + "</tbody></table>"
+            '<div class="note">From the clipped DEM resampled to 10 m: a plane is fitted to the field; grade is its '
+            'slope, planarity RMSE is how far the surface departs from that plane (leveled ground is a plane), and '
+            'relief is the p95&ndash;p5 elevation range. Class rules: <b>leveled (planar)</b> RMSE &le; 0.25 ft; '
+            '<b>furrow-suitable</b> grade 0.12&ndash;0.5 % and RMSE &le; 0.85 ft; <b>pivot (flat, potholed)</b> grade '
+            '&lt; 0.12 % with potholes; <b>dryland/earthworks</b> grade &ge; 0.8 % or relief &ge; 10 ft; '
+            '<b>pivot/engineer review</b> in between. Terrain screen only &mdash; soil intake, water supply, field '
+            'shape and cost decide the system.</div>'
+        )
+
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1017,6 +1044,7 @@ def render_grower(grower: str, data: dict) -> str:
   <div class="card" style="max-width: 880px; margin: 0 auto;">{divs['map']}</div>
   <div class="note">Drawn offline with no basemap: shapes are true field boundaries in Web Mercator, so relative
   position and size are correct but there is no imagery underneath. Switch the metric above the map.</div>
+  {terrain_table}
 </section>
 
 <section>

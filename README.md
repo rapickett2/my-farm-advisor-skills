@@ -656,6 +656,7 @@ V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
 
 cd my-farm-advisor/dashboard/grower-intelligence-dashboard
 "$V" src/ndvi_annual.py                          # season-mean NDVI from full scenes
+"$V" src/terrain_leveling.py                     # terrain screen: leveled / furrow / pivot / dryland from DEM
 "$V" src/build_dashboard_data.py                 # all growers; --grower <slug> for one
 "$V" src/build_zones.py                          # elevation and TWI zones
 "$V" src/build_zone_response.py                  # wet/dry response per zone

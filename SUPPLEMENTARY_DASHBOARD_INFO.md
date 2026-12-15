@@ -217,6 +217,21 @@ field-wide rule. Jun–Jul crop response differs too: corn +0.053 (5 fields, 100
 +0.037 (12, 67 %), cotton −0.023 (11, 36 %). The all-season baseline stays primary because it is the
 metric the dashboard scores and because crop response is consistent in sign between the two windows.
 
+**Terrain screen: leveled ground and irrigation fit from the DEM.** Beyond the recorded irrigation
+metadata, `terrain_leveling.py` fits a plane to each field's 10 m DEM and measures grade (%) and
+planarity residual (RMSE about that plane). The grower-confirmed precision-leveled field,
+`wrightland-lc-05`, is the most planar field of all 30 (residual 0.088 ft, grade 0.12 %, relief
+2.3 ft) — the DEM reproduces the levelling label — and all four recorded pivots fall in a pivot
+class. The screen assigns 8 fields to leveled (planar, RMSE ≤ 0.25 ft; LC 05 plus HO 02, HO 04,
+HO 07, HO 08, CH 04, CH 06, CH 10), 7 to furrow-suitable (grade 0.12–0.5 %, residual ≤ 0.85 ft),
+9 to pivot (flat but potholed, grade < 0.12 %), 4 to pivot/engineer review, and 2 to
+dryland/earthworks (LC 04 17.8 ft relief; LC 09 1.1 % grade). Across fields, planarity and relief
+track within-field NDVI CV (rho +0.49 and +0.45, p = 0.01) but not mean vigour or stress
+(rho +0.06 / +0.14) — smoother ground gives more uniform canopies, not higher average vigour. It
+is a terrain screen only: soil intake, water supply, field shape and cost decide the system, and
+DEM source differs by state (AR 0.5 m 2026 lidar; MO/MS 1 m 2013/2018 3DEP), so read rankings
+within a state.
+
 ## 5. Reproduce
 
 ```bash

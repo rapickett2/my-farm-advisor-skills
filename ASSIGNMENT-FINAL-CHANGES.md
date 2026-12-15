@@ -182,6 +182,13 @@ coordinates simplified, so each zone is one polygon — without that the TWI sch
   (p 0.87), slope −0.08 (p 0.68), ponding 0.01 (p 0.95).
 - Zone response (all-season): elevation rho −0.04 (p 0.61), TWI rho −0.10 (p 0.17) — null.
   Jun–Jul peak window, crop-controlled: elevation +0.17 (p 0.036), TWI −0.19 (p 0.017).
+- Terrain screen (`terrain_leveling.py`, DEM plane fit): LC 05 ranks 1st of 30 on planarity
+  (0.088 ft residual) and 4/4 recorded pivots land in a pivot class; classes 8 leveled-like,
+  7 furrow-suitable, 9 pivot (flat, potholed), 4 pivot/review, 2 dryland/earthworks. Planarity
+  and relief track within-field NDVI CV (rho +0.49 / +0.45, p 0.01), not mean vigour or stress.
+- Terrain screen columns (`terrain_class`, `plane_slope_pct`, `plane_resid_rmse_ft`,
+  `terrain_relief_ft`) merged into `field_metrics.csv`; shown as a table in dashboard section 3
+  and as a column on the zone page pivot table.
 
 ## Validation
 
