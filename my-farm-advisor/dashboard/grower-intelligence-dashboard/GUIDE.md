@@ -217,7 +217,9 @@ gradient — higher elevation is drier and higher TWI is wetter, so wetter posit
 wet years. It is a small peak-canopy effect, absent from the all-season mean; treat it as a
 reason to check drainage on wet zones in wet seasons, not a field-wide rule. The all-season
 metric stays primary because it is what the dashboard scores and because the crop response has
-the same sign in both windows (Jun–Jul: corn +0.053, soybean +0.037, cotton −0.023).
+the same sign in both windows (Jun–Jul: corn +0.053, soybean +0.037, cotton −0.023). The zone page
+shows the all-season vs Jun–Jul comparison as a table ("Peak-window check"), read from
+`zones_junjul/zone_stats.json` when present.
 
 ## Limitations (state these when presenting)
 

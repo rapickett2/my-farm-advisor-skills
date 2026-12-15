@@ -647,7 +647,7 @@ def fig_zone_scatter(response: pd.DataFrame) -> go.Figure:
 
 
 
-def render_zone_section(zone_response, zone_stats, grower, divs):
+def render_zone_section(zone_response, zone_stats: dict, grower: str, divs: dict, zone_stats_junjul: dict | None = None) -> str:
     """Section 7: zone wet/dry response, scheme comparison and pivot case study."""
     grower_zones = zone_response[zone_response["grower_slug"] == grower].copy()
     if grower_zones.empty:
@@ -731,6 +731,36 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
             + "</tbody></table>"
         )
 
+    window_table = ""
+    if zone_stats_junjul and (zone_stats_junjul.get("schemes") or {}):
+        window_rows = []
+        for window_label, stats in (("All-season", zone_stats), ("Jun–Jul", zone_stats_junjul)):
+            for scheme in ("elevation", "twi"):
+                detail = (stats.get("schemes") or {}).get(scheme) or {}
+                if not detail:
+                    continue
+                rho_cc = detail.get("rho_terrain_vs_delta_crop_controlled")
+                p_cc = detail.get("p_crop_controlled")
+                window_rows.append(
+                    "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.0f}%</td><td>{:.3f}</td><td>{}</td><td>{}</td></tr>".format(
+                        window_label, ZONE_SCHEME_LABELS.get(scheme, scheme), detail.get("zones", ""),
+                        100 * (detail.get("classified_share") or 0), detail.get("mean_abs_delta") or 0,
+                        "&mdash;" if rho_cc is None else "{:.2f}".format(rho_cc),
+                        "&mdash;" if p_cc is None else "{:.3f}".format(p_cc),
+                    )
+                )
+        window_table = (
+            '<h3 style="margin-top: 22px;">Peak-window check: all-season vs Jun&ndash;Jul</h3>'
+            '<table class="data" style="margin-top: 8px;"><thead><tr><th>Window</th><th>Scheme</th><th>Zones</th>'
+            '<th>Classified</th><th>Mean |&Delta;|</th><th>rho (crop-controlled)</th><th>p</th></tr></thead><tbody>'
+            + "".join(window_rows) + "</tbody></table>"
+            '<div class="note">The all-season mean mixes March bare soil, peak canopy and November senescence, so the '
+            'comparison was repeated on Jun&ndash;Jul scenes only. Both windows are shown with crop control: the peak '
+            'window roughly doubles the contrast and turns the terrain correlation significant in both schemes, and the '
+            'signs agree in direction (higher elevation = drier, lower TWI = drier) &mdash; wetter positions lose ground '
+            'in wet years. Small, window-dependent effect; check drainage on wet zones rather than changing inputs everywhere.</div>'
+        )
+
     elevation_stats = (zone_stats.get("schemes") or {}).get("elevation", {})
     twi_stats = (zone_stats.get("schemes") or {}).get("twi", {})
     pivot_table = ""
@@ -754,6 +784,7 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
     <thead><tr><th>Scheme</th><th>Zones</th><th>Classified</th><th>Mean |&Delta;|</th><th>rho (terrain vs &Delta;)</th><th>p</th><th>rho (crop-controlled)</th></tr></thead>
     <tbody>{scheme_rows}</tbody>
   </table>
+  {window_table}
   <div class="note"><b>Zones in this grower:</b> {class_text}. A zone is only given a class when every wet-year
   anomaly sits on one side of every dry-year anomaly and the difference clears 0.02 NDVI, so most zones stay
   unclassified — with five seasons that is the honest outcome, not a failure of the method.</div>
@@ -799,6 +830,7 @@ def render_zone_section(zone_response, zone_stats, grower, divs):
         pivot_table=pivot_table,
         crop_table=crop_table,
         irrigation_table=irrigation_table,
+        window_table=window_table,
     )
 
 
@@ -854,7 +886,7 @@ def render_zone_page(grower: str, data: dict) -> str:
         name: pio.to_html(figure, include_plotlyjs=False, full_html=False, config={"displayModeBar": False})
         for name, figure in figures.items()
     }
-    section = render_zone_section(zone_response, zone_stats, grower, divs)
+    section = render_zone_section(zone_response, zone_stats, grower, divs, data.get("zone_stats_junjul"))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1087,6 +1119,8 @@ def main() -> int:
     zones_dir = data_dir / "zones"
     zone_response = pd.read_csv(zones_dir / "zone_response.csv") if (zones_dir / "zone_response.csv").exists() else None
     zone_stats = json.loads((zones_dir / "zone_stats.json").read_text()) if (zones_dir / "zone_stats.json").exists() else {}
+    junjul_dir = data_dir / "zones_junjul"
+    zone_stats_junjul = json.loads((junjul_dir / "zone_stats.json").read_text()) if (junjul_dir / "zone_stats.json").exists() else {}
     zones_by_scheme: dict[str, list[dict]] = {}
     for scheme in ("elevation", "twi"):
         zone_path = zones_dir / f"zones_{scheme}.geojson"
@@ -1105,6 +1139,7 @@ def main() -> int:
     data = {
         "zone_response": zone_response,
         "zone_stats": zone_stats,
+        "zone_stats_junjul": zone_stats_junjul,
         "zones_by_scheme": zones_by_scheme,
         "metrics": metrics,
         "seasons": seasons,
