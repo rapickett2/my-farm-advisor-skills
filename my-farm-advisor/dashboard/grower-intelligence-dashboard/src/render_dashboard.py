@@ -517,191 +517,85 @@ def fig_conservation(group: pd.DataFrame) -> go.Figure:
     return fig
 
 
-ESRI_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
-SATELLITE_LAYERS = [
-    dict(below="traces", sourcetype="raster", source=[ESRI_TILES.format("World_Imagery")], sourceattribution="Imagery © Esri, Maxar, Earthstar Geographics"),
-    dict(below="traces", sourcetype="raster", source=[ESRI_TILES.format("Reference/World_Transportation")], opacity=0.9),
-    dict(below="traces", sourcetype="raster", source=[ESRI_TILES.format("Reference/World_Boundaries_and_Places")]),
-]
-# basemap label: (map.style, layers, overlay tone: light on imagery, dark on plain maps)
-ZONE_BASEMAPS = {
-    "Satellite + roads": ("white-bg", SATELLITE_LAYERS, "light"),
-    "Street map": ("open-street-map", [], "dark"),
-    "Outlines only (offline)": ("white-bg", [], "dark"),
-}
-ZONE_FILL_OPACITY = {"unclassified": 0.22}
-
-
-def _rings(geometry: dict) -> list[list[list[float]]]:
-    polygons = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
-    return [ring for polygon in polygons for ring in polygon]
-
-
-def fig_zone_map(
-    zones_by_scheme: dict[str, list[dict]],
-    grower: str,
-    scheme_index: int = 0,
-    fields: list[dict] | None = None,
-    response: pd.DataFrame | None = None,
-) -> go.Figure:
-    """Zone polygons over satellite imagery with field outlines, labels and hover.
-
-    Zones are drawn as filled polygons (holes respected). The grower's own field
-    boundaries are drawn on top and labelled so every zone can be tied back to a
-    named field. A second selector swaps the basemap.
-    """
+def fig_zone_map(zones_by_scheme: dict[str, list[dict]], grower: str, scheme_index: int = 0) -> go.Figure:
+    """Zone polygons coloured by wet/dry response class, with a scheme toggle."""
     schemes = list(zones_by_scheme)
     fig = go.Figure()
     groups: list[list[int]] = []
-    delta_lookup: dict[tuple[str, str], float] = {}
-    if response is not None and "delta" in response:
-        delta_lookup = {
-            (row.scheme, row.zone_id): row.delta for row in response.itertuples() if pd.notna(row.delta)
-        }
 
-    all_points: list[list[float]] = []
     for index, scheme in enumerate(schemes):
         features = [f for f in zones_by_scheme[scheme] if f["properties"]["grower_slug"] == grower]
         traces: list[int] = []
-        for label in ZONE_CLASS_ORDER:
-            members = [f for f in features if f["properties"].get("zone_class", "unclassified") == label]
-            if not members:
-                continue
-            collection = {
-                "type": "FeatureCollection",
-                "features": [
-                    {"type": "Feature", "id": f["properties"]["zone_id"], "properties": {}, "geometry": f["geometry"]}
-                    for f in members
-                ],
-            }
-            custom = []
-            for f in members:
-                props = f["properties"]
-                delta = delta_lookup.get((scheme, props["zone_id"]))
-                custom.append(
-                    [
-                        props["field_name"],
-                        props.get("soil_class") or "",
-                        props.get("terrain_band"),
-                        props.get("acres"),
-                        "n/a" if delta is None else "{:+.3f}".format(delta),
-                    ]
+        active = index == scheme_index
+        for feature in features:
+            geom = feature["geometry"]
+            props = feature["properties"]
+            colour = ZONE_CLASS_COLORS.get(props["zone_class"], "#d5dbd6")
+            polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+            for polygon in polygons:
+                xs = [point[0] for point in polygon[0]]
+                ys = [point[1] for point in polygon[0]]
+                fig.add_trace(
+                    go.Scatter(
+                        x=xs,
+                        y=ys,
+                        fill="toself",
+                        mode="lines",
+                        line=dict(color="#ffffff", width=0.8),
+                        fillcolor=colour,
+                        opacity=0.9,
+                        hoverinfo="skip",
+                        showlegend=False,
+                        visible=active,
+                    )
                 )
-                all_points.extend(point for ring in _rings(f["geometry"]) for point in ring)
-            colour = ZONE_CLASS_COLORS.get(label, "#d5dbd6")
-            fig.add_trace(
-                go.Choroplethmap(
-                    geojson=collection,
-                    locations=[f["properties"]["zone_id"] for f in members],
-                    z=[1] * len(members),
-                    colorscale=[[0, colour], [1, colour]],
-                    showscale=False,
-                    marker=dict(opacity=ZONE_FILL_OPACITY.get(label, 0.65), line=dict(color="#ffffff", width=0.6)),
-                    customdata=custom,
-                    hovertemplate=(
-                        "<b>%{customdata[0]}</b> &middot; " + label + "<br>"
-                        "soil: %{customdata[1]}<br>"
-                        "terrain band %{customdata[2]} of 3 (1 = lowest)<br>"
-                        "%{customdata[3]:.1f} acres<br>"
-                        "wet &minus; dry NDVI: %{customdata[4]}<extra></extra>"
-                    ),
-                    name=label,
-                    legendgroup=label,
-                    showlegend=True,
-                    visible=index == scheme_index,
-                )
-            )
-            traces.append(len(fig.data) - 1)
+                traces.append(len(fig.data) - 1)
         groups.append(traces)
 
-    if not all_points:
-        return fig
-
-    # Field outlines and labels, always visible so the zones stay tied to fields.
-    outline_lon: list[float | None] = []
-    outline_lat: list[float | None] = []
-    label_lon: list[float] = []
-    label_lat: list[float] = []
-    label_text: list[str] = []
-    for feature in fields or []:
-        props = feature.get("properties") or {}
-        for ring in _rings(feature["geometry"]):
-            outline_lon.extend([point[0] for point in ring] + [None])
-            outline_lat.extend([point[1] for point in ring] + [None])
-        centre = shape(feature["geometry"]).representative_point()
-        label_lon.append(centre.x)
-        label_lat.append(centre.y)
-        label_text.append(props.get("field_name_x") or props.get("field_name") or props.get("field_id", ""))
-        all_points.extend(point for ring in _rings(feature["geometry"]) for point in ring)
-
-    # Outline and label traces come in a light and a dark variant; the basemap
-    # selector toggles which pair is visible (light on imagery, dark on maps).
-    overlay: dict[str, list[int]] = {"light": [], "dark": []}
-    for tone, outline_colour, text_colour in (("light", "#ffe600", "#ffffff"), ("dark", "#111827", "#111827")):
-        shown = tone == "light"
+    # Legend built from invisible markers, one per class.
+    for label in ZONE_CLASS_ORDER:
         fig.add_trace(
-            go.Scattermap(
-                lon=outline_lon, lat=outline_lat, mode="lines", line=dict(color=outline_colour, width=2.6),
-                hoverinfo="skip", showlegend=False, name="Field boundary", visible=shown,
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                marker=dict(size=10, color=ZONE_CLASS_COLORS[label]),
+                name=label,
+                showlegend=True,
             )
         )
-        overlay[tone].append(len(fig.data) - 1)
-        fig.add_trace(
-            go.Scattermap(
-                lon=label_lon, lat=label_lat, mode="text", text=label_text,
-                textfont=dict(size=14, color=text_colour), hoverinfo="skip", showlegend=False,
-                name="Field label", visible=shown,
-            )
-        )
-        overlay[tone].append(len(fig.data) - 1)
-    fig.add_trace(
-        go.Scattermap(
-            lon=[None], lat=[None], mode="lines", line=dict(color="#ffe600", width=3),
-            name="Field boundary", showlegend=True,
-        )
-    )
 
-    lons = [point[0] for point in all_points]
-    lats = [point[1] for point in all_points]
-    pad_lon, pad_lat = (max(lons) - min(lons)) * 0.06, (max(lats) - min(lats)) * 0.08
-    zone_traces = [trace_index for group in groups for trace_index in group]
+    all_x = [p[0] for scheme in schemes for f in zones_by_scheme[scheme] if f["properties"]["grower_slug"] == grower
+             for poly in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]])
+             for p in poly[0]]
+    all_y = [p[1] for scheme in schemes for f in zones_by_scheme[scheme] if f["properties"]["grower_slug"] == grower
+             for poly in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]])
+             for p in poly[0]]
+    min_x, max_x, min_y, max_y = min(all_x), max(all_x), min(all_y), max(all_y)
+    mean_lat = sum(all_y) / len(all_y)
+    scale_y = 1.0 / math.cos(math.radians(mean_lat))
+    x_span = (max_x - min_x) or 1.0
+    y_span = (max_y - min_y) * scale_y or 1.0
+    map_height = int(max(280, min(560, 690 * (y_span / x_span) + 90)))
 
-    scheme_buttons = []
+    buttons = []
     for index, scheme in enumerate(schemes):
-        visible = [group_index == index for group_index, group in enumerate(groups) for _ in group]
-        scheme_buttons.append(
-            dict(label=ZONE_SCHEME_LABELS.get(scheme, scheme), method="restyle", args=[{"visible": visible}, zone_traces])
-        )
+        visible = [False] * (len(fig.data) - len(ZONE_CLASS_ORDER)) + [True] * len(ZONE_CLASS_ORDER)
+        for group_index, group in enumerate(groups):
+            for trace_index in group:
+                visible[trace_index] = group_index == index
+        buttons.append(dict(label=ZONE_SCHEME_LABELS.get(scheme, scheme), method="update", args=[{"visible": visible}]))
 
-    basemap_buttons = []
-    for label, (style, layers, tone) in ZONE_BASEMAPS.items():
-        other = "dark" if tone == "light" else "light"
-        traces = overlay[tone] + overlay[other]
-        basemap_buttons.append(
-            dict(
-                label=label,
-                method="update",
-                args=[{"visible": [True] * len(overlay[tone]) + [False] * len(overlay[other])}, {"map.style": style, "map.layers": layers}, traces],
-            )
-        )
-
-    default_style, default_layers, _tone = ZONE_BASEMAPS["Satellite + roads"]
     fig.update_layout(
-        height=600,
-        margin=dict(l=0, r=0, t=46, b=0),
+        height=map_height,
+        margin=dict(l=10, r=10, t=44, b=10),
+        plot_bgcolor="#ffffff",
         paper_bgcolor="#ffffff",
-        map=dict(
-            style=default_style,
-            layers=default_layers,
-            bounds=dict(west=min(lons) - pad_lon, east=max(lons) + pad_lon, south=min(lats) - pad_lat, north=max(lats) + pad_lat),
-        ),
-        updatemenus=[
-            dict(buttons=scheme_buttons, direction="down", x=0.0, y=1.0, xanchor="left", yanchor="bottom",
-                 showactive=True, bgcolor="#ffffff", bordercolor="#d9ded8"),
-            dict(buttons=basemap_buttons, direction="down", x=0.2, y=1.0, xanchor="left", yanchor="bottom",
-                 showactive=True, bgcolor="#ffffff", bordercolor="#d9ded8"),
-        ],
-        legend=dict(orientation="h", y=0.01, x=0.01, yanchor="bottom", bgcolor="rgba(255,255,255,0.85)"),
+        updatemenus=[dict(buttons=buttons, direction="down", x=0.0, y=1.15, xanchor="left", showactive=True,
+                          bgcolor="#ffffff", bordercolor="#d9ded8")],
+        legend=dict(orientation="h", y=-0.06, x=0.0),
+        xaxis=dict(visible=False, range=[min_x - x_span * 0.04, max_x + x_span * 0.04], fixedrange=True),
+        yaxis=dict(visible=False, range=[min_y - (max_y - min_y) * 0.05, max_y + (max_y - min_y) * 0.05], fixedrange=True),
         font=dict(color=INK, size=12),
     )
     return fig
@@ -885,11 +779,7 @@ def render_zone_section(zone_response, zone_stats: dict, grower: str, divs: dict
   class (drainage &times; clay band). Each zone-year is expressed as an anomaly against its own field mean, which
   removes crop and season effects, then compared between the wettest and driest growing seasons. Blue zones lose
   ground in wet years; orange zones lose ground in dry years.</p>
-  <div class="card" style="padding: 0; overflow: hidden;">{zone_map}</div>
-  <div class="note">Yellow outlines are the field boundaries, labelled by field; zones are coloured inside them and
-  hovering a zone shows its field, soil class, terrain band, acres and wet &minus; dry NDVI response. Grey zones are
-  unclassified and drawn faintly so the classified ones stand out. The satellite and street basemaps load from the
-  web (imagery &copy; Esri, Maxar, Earthstar Geographics); pick &ldquo;Outlines only&rdquo; to work offline.</div>
+  <div class="card" style="max-width: 880px; margin: 0 auto;">{zone_map}</div>
   <div class="card" style="margin-top: 12px;">{zone_scatter}</div>
   <table class="data" style="margin-top: 14px;">
     <thead><tr><th>Scheme</th><th>Zones</th><th>Classified</th><th>Mean |&Delta;|</th><th>rho (terrain vs &Delta;)</th><th>p</th><th>rho (crop-controlled)</th></tr></thead>
@@ -989,15 +879,8 @@ def render_zone_page(grower: str, data: dict) -> str:
     zone_response = data["zone_response"]
     zone_stats = data.get("zone_stats") or {}
     display = data["metrics"].loc[data["metrics"]["grower_slug"] == grower, "grower_display"].iloc[0]
-    grower_field_ids = set(data["metrics"].loc[data["metrics"]["grower_slug"] == grower, "field_id"])
     figures = {
-        "zone_map": fig_zone_map(
-            data.get("zones_by_scheme", {}),
-            grower,
-            0,
-            fields=[f for f in data["features"] if f["properties"].get("field_id") in grower_field_ids],
-            response=zone_response[zone_response["grower_slug"] == grower],
-        ),
+        "zone_map": fig_zone_map(data.get("zones_by_scheme", {}), grower, 0),
         "zone_scatter": fig_zone_scatter(zone_response[zone_response["grower_slug"] == grower]),
     }
     divs = {

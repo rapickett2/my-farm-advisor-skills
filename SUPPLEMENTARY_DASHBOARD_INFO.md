@@ -67,8 +67,7 @@ One page per grower plus `index.html`. Each page has seven sections:
 6. **Conservation priority** — soil-health deficit, erosion rating and ponding-prone share.
 7. **Zone response** (summary on the grower page; the map, scatter and four tables are on
    `<grower>_zones.html`, linked from the section) — soil × terrain zones classified on wet-year vs dry-year behaviour, with a
-   scheme toggle (elevation vs TWI), a zone map over Esri satellite imagery with labelled field outlines and a
-   basemap selector (satellite + roads, street map, or offline outlines only), a terrain-position scatter, a scheme comparison and the
+   scheme toggle (elevation vs TWI), a terrain-position scatter, a scheme comparison and the
    pivot-field case study.
 8. **Actions** — fields above the stress threshold, the most stressed and highest-vigour
    fields, and an explicit statement of what the numbers cannot support.
