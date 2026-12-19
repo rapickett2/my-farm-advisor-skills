@@ -163,6 +163,13 @@ It is a small peak-canopy effect, absent from the all-season mean, so the all-se
 primary and this is reported as window-dependent. Jun–Jul crop response: corn +0.053 (5 fields,
 100 % positive), soybean +0.037 (12, 67 %), cotton −0.023 (11, 36 %).
 
+**Zone map readability.** The first zone map had no field names, no background, no hover and only explained two of
+the five colours. `fig_zone_map` now draws the zones as a plain Plotly scatter plot (so it works from a double-clicked
+file) with the field boundaries and names on top, hover text (field, soil class, terrain band, acres, wet − dry NDVI),
+an Esri satellite image behind it (fetched when the page opens) and a second dropdown for an offline outlines-only
+view. The initial extent contains every field. A "How to read the map" box defines all five colours. An earlier attempt
+using a tiled map engine was discarded: Chromium does not run it from `file://`, and it cut fields off the default view.
+
 Zone geometry is cleaned before writing: fragments under 0.25 acres are dropped and ring
 coordinates simplified, so each zone is one polygon — without that the TWI scheme produced over
 2,000 polygon traces and the interactive map lagged.

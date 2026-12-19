@@ -627,7 +627,7 @@ Steele-Cooter Farms (Pemiscot Co., MO) and Coahoma (Coahoma Co., MS).
 | Geospatial | field boundaries filled by a metric selected from a dropdown (soil health, stress, vigour, persistence) |
 | Weather/climate | monthly growing-season rainfall by year, season totals and GDD |
 | Soil/sustainability | seven-component soil health heatmap; conservation priority combining soil deficit, erosion and ponding |
-| Zone response | soil × terrain zones (elevation or TWI) classified on wet-vs-dry year behaviour, with scheme comparison, crop response and irrigation split (one-page summary on the grower dashboard, full detail on `<grower>_zones.html`) |
+| Zone response | soil × terrain zones (elevation or TWI) classified on wet-vs-dry year behaviour, with scheme comparison, crop response and irrigation split; the zone map has labelled field outlines, hover detail, a "how to read" key and a satellite or offline outlines-only basemap (one-page summary on the grower dashboard, full detail on `<grower>_zones.html`) |
 | Narrative | fields above the stress threshold, most stressed, highest vigour, and what the data cannot support |
 
 **Findings (details in the supplementary document):** soils are the binding constraint on paper —
