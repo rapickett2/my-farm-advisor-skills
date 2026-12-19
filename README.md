@@ -599,6 +599,87 @@ Any other pipeline field works with the same command (`--field <grower>:<farm>:<
 - NASA POWER is gridded (about 0.5°), not a field station, so rain and heat are regional estimates.
 - Events describe what the data show on those dates; they do not prove a cause.
 
+## Final Project — Row Crop Intelligence Data Dashboard
+
+**Skill:** [`grower-intelligence-dashboard`](my-farm-advisor/dashboard/grower-intelligence-dashboard/GUIDE.md)
+(routed from [`dashboard/INDEX.md`](my-farm-advisor/dashboard/INDEX.md)). Builds one self-contained
+HTML dashboard per grower — every field the grower operates — from standard pipeline outputs.
+Branch `final-project`; change log in [`ASSIGNMENT-FINAL-CHANGES.md`](ASSIGNMENT-FINAL-CHANGES.md);
+written interpretation in [`SUPPLEMENTARY_DASHBOARD_INFO.md`](SUPPLEMENTARY_DASHBOARD_INFO.md).
+
+**Scope:** 3 growers, 30 fields, 2,139 acres, seasons 2021–2025 — Wrightland Brothers (Lee Co., AR),
+Steele-Cooter Farms (Pemiscot Co., MO) and Coahoma (Coahoma Co., MS).
+
+<table>
+  <tr>
+    <td align="center"><a href="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/wrightland-brothers_overview.png"><img src="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/wrightland-brothers_overview.png" width="320" alt="Wrightland Brothers dashboard"></a><br><b>Wrightland Brothers</b> · AR · 10 fields</td>
+    <td align="center"><a href="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/steele-cooter-farms_overview.png"><img src="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/steele-cooter-farms_overview.png" width="320" alt="Steele-Cooter Farms dashboard"></a><br><b>Steele-Cooter Farms</b> · MO · 10 fields</td>
+    <td align="center"><a href="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/coahoma_overview.png"><img src="my-farm-advisor/dashboard/grower-intelligence-dashboard/examples/coahoma_overview.png" width="320" alt="Coahoma dashboard"></a><br><b>Coahoma</b> · MS · 10 fields</td>
+  </tr>
+</table>
+
+**What it answers:** which fields underperform, and whether soil, water or the season explains it.
+
+| Section | Content |
+| --- | --- |
+| KPI strip | fields, acres, mean vigour, mean soil health, mean stress, season rain |
+| Exploratory | stress ranking coloured by soil health; crop-year-adjusted vigour against soil health |
+| Geospatial | field boundaries filled by a metric selected from a dropdown (soil health, stress, vigour, persistence) |
+| Weather/climate | monthly growing-season rainfall by year, season totals and GDD |
+| Soil/sustainability | seven-component soil health heatmap; conservation priority combining soil deficit, erosion and ponding |
+| Zone response | soil × terrain zones (elevation or TWI) classified on wet-vs-dry year behaviour, with scheme comparison, crop response and irrigation split (one-page summary on the grower dashboard, full detail on `<grower>_zones.html`) |
+| Narrative | fields above the stress threshold, most stressed, highest vigour, and what the data cannot support |
+
+**Findings (details in the supplementary document):** soils are the binding constraint on paper —
+organic matter averages 1.21 %, plant-available water 1.31 in — and `coahoma-ch-04` sits in its
+grower's bottom third in three of five seasons. After adjusting vigour for crop and year, no
+measured driver explains between-field differences (pooled n = 30: soil rho = −0.06, p = 0.75;
+slope −0.08; ponding 0.01). The zone test is null in the all-season mean: terrain position does not
+predict wet-vs-dry response (rho = −0.04 elevation, −0.10 TWI; p = 0.61 / 0.17), and stays near zero
+after controlling for crop (elevation −0.04, TWI −0.11), even though crop matters on its own (soybeans
++0.080 wet-minus-dry NDVI, corn +0.006, cotton −0.002). In the Jun–Jul peak-canopy window the
+crop-controlled correlation becomes significant in both schemes (elevation +0.17, p = 0.036; TWI −0.19,
+p = 0.017), consistently pointing to wetter positions losing ground in wet years — a small,
+window-dependent signal. The dashboard reports those results instead of inventing a driver, and uses
+persistence — not a single season — to pick the fields worth walking.
+
+> Note: annual NDVI is rebuilt from full-coverage Sentinel scenes (`src/ndvi_annual.py`), because
+> the pipeline composite is a 5 × 54 strip for six Holland fields in 2021 and 2023. That fix moved
+> mean NDVI to 0.31–0.34 and removed three of four earlier "persistent underperformer" labels.
+
+**Rerun:**
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+"$V" -m pip install plotly                       # once per runtime
+
+cd my-farm-advisor/dashboard/grower-intelligence-dashboard
+"$V" src/ndvi_annual.py                          # season-mean NDVI from full scenes
+"$V" src/terrain_leveling.py                     # terrain screen: leveled / furrow / pivot / dryland from DEM
+"$V" src/build_dashboard_data.py                 # all growers; --grower <slug> for one
+"$V" src/build_zones.py                          # elevation and TWI zones
+"$V" src/build_zone_response.py                  # wet/dry response per zone
+"$V" src/render_dashboard.py                     # index.html + grower page + zone page per grower
+"$V" src/diagnose_dashboard.py                   # layer checks + window comparison -> diagnostics.md
+"$V" src/smoke_dashboard.py                      # end-to-end check
+```
+
+Outputs (tables, geojson, insights, HTML) go to
+`$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/` and are never committed to this
+repository. The committed `examples/` images are screenshots of that output.
+
+**Known limitations:**
+- NASA POWER is one grid cell per farm, so rainfall and dry spells are identical across a
+  grower's fields and cannot explain differences between them; the page states this.
+- Between-field NDVI differences are small (within-grower SD 0.012–0.017) and unexplained;
+  field-level prescriptions are not supported by this data.
+- Zone classification requires complete separation between two wet and two dry years, so most
+  zones stay unclassified; the null zone result rules out a strong terrain effect, not a subtle one.
+- Terrain is a weak discriminator on these flat fields (median slope 1.58 %); it is a
+  tie-breaker in conservation priority, not a driver.
+- Scores are comparative within a grower, not agronomic absolutes.
+
 ## Repository layout
 
 ```text

@@ -371,7 +371,9 @@ def _download_sensor_archive(
                 tuple(field_geom.bounds),
                 growing_season_range(year),
                 cloud_cover_max,
-                limit=max(60, max_scenes_per_year * 8),
+                # Overlapping MGRS tiles can give >120 qualifying items a year; a 72 cap
+                # returned only the newest dates (dropping Jun-Jul for four-tile fields).
+                limit=1000,
             )
         except SatelliteSearchError as exc:
             year_entries.append(

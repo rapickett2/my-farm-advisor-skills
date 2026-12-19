@@ -242,6 +242,7 @@ flowchart TD
     subgraph routing_areas ["📚 Farm workflow areas"]
         direction TB
         admin[Admin]
+        dashboard[Dashboard]
         data_sources[Data sources]
         eda[EDA]
         field_management[Field management]
@@ -272,6 +273,7 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | Area             | What it covers                                                         | Start here                                               |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
 | Admin            | Geospatial administration and interactive map workflows                | [`admin/INDEX.md`](admin/INDEX.md)                       |
+| Dashboard        | Grower-level HTML dashboards built from pipeline outputs               | [`dashboard/INDEX.md`](dashboard/INDEX.md)               |
 | Data Sources     | Canonical rebuilds, data pipelines, and farm intelligence reporting    | [`data-sources/INDEX.md`](data-sources/INDEX.md)         |
 | EDA              | Exploratory analysis, comparisons, correlations, and time-series views | [`eda/INDEX.md`](eda/INDEX.md)                           |
 | Field Management | Boundaries, field sampling, and headlands workflows                    | [`field-management/INDEX.md`](field-management/INDEX.md) |
@@ -291,6 +293,38 @@ builds the self-contained page committed at
 [`eda/field-eda/report/field_eda_report.html`](eda/field-eda/report/field_eda_report.html). Start with
 the [guide](eda/field-eda/GUIDE.md); the workflow is document-routed under this skill, not a
 standalone runtime skill.
+
+### Grower intelligence dashboard (`dashboard/grower-intelligence-dashboard`)
+
+[`dashboard/grower-intelligence-dashboard`](dashboard/grower-intelligence-dashboard/GUIDE.md) builds one
+self-contained HTML dashboard per grower — every field the grower operates — from standard pipeline
+outputs: stress ranking, crop-year-adjusted vigour against soil health, a selectable boundary map, seasonal
+rainfall and GDD, soil component heatmap, conservation priority, and a soil × terrain zone test of wet-vs-dry
+year behaviour. It needs a populated runtime root and the runtime virtualenv (`plotly` is the only extra
+package; see [`requirements.txt`](dashboard/grower-intelligence-dashboard/requirements.txt)).
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+V="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+"$V" -m pip install plotly
+
+cd dashboard/grower-intelligence-dashboard
+"$V" src/ndvi_annual.py                # season-mean NDVI from full-coverage Sentinel scenes
+"$V" src/terrain_leveling.py           # terrain screen: leveled / furrow / pivot / dryland from DEM
+"$V" src/build_dashboard_data.py       # tables, geojson, insights (all growers; --grower for one)
+"$V" src/build_zones.py                # elevation and TWI zones
+"$V" src/build_zone_response.py        # zone wet/dry response and scheme comparison
+"$V" src/render_dashboard.py           # index.html plus one page per grower
+"$V" src/diagnose_dashboard.py         # data checks + full-season vs Jun-Jul comparison
+"$V" src/smoke_dashboard.py            # end-to-end check in a temp directory
+```
+
+Outputs are written to `$DATA_PIPELINE_DATA_ROOT/data-pipeline/workshop/dashboard/` (`index.html`,
+`<grower>_dashboard.html`, `<grower>_zones.html`, `field_metrics.csv`, `field_season_metrics.csv`, `weather_monthly.csv`,
+`dashboard_fields.geojson`, `insights.json`, `zones/`, `ndvi_annual/`). Nothing is committed to the
+repository except three screenshots in `examples/`. Metric definitions and limitations are in the
+[GUIDE](dashboard/grower-intelligence-dashboard/GUIDE.md); the written interpretation for the final project
+is in [`../SUPPLEMENTARY_DASHBOARD_INFO.md`](../SUPPLEMENTARY_DASHBOARD_INFO.md).
 
 ## Typical Workflow
 
