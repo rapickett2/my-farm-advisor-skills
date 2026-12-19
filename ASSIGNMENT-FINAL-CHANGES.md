@@ -163,6 +163,12 @@ It is a small peak-canopy effect, absent from the all-season mean, so the all-se
 primary and this is reported as window-dependent. Jun–Jul crop response: corn +0.053 (5 fields,
 100 % positive), soybean +0.037 (12, 67 %), cotton −0.023 (11, 36 %).
 
+**Zone map on satellite imagery.** `fig_zone_map` in `render_dashboard.py` now draws zones over Esri World
+Imagery with roads and place labels, with field outlines and names on top so each zone ties back to a named
+field, hover text showing zone class and Δ, and a basemap selector (Satellite + roads, Street map, Outlines
+only (offline)). The tiles need internet; the offline option keeps the page usable without it, and overlay
+colours switch between a light and dark variant to stay readable on each basemap.
+
 Zone geometry is cleaned before writing: fragments under 0.25 acres are dropped and ring
 coordinates simplified, so each zone is one polygon — without that the TWI scheme produced over
 2,000 polygon traces and the interactive map lagged.
